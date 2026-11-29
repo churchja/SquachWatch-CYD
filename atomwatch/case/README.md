@@ -1,0 +1,60 @@
+# ATOMWATCH case for the M5Stack CardputerZero
+
+A rugged-style hinged case: a tray the device drops into and a chamfered lid
+that swings over the rear edge. Draft 0.1. It has not been printed or sliced
+yet, so treat the first print as a fit test.
+
+![Closed](preview_closed.png)
+![Open, with the device shell](preview_open.png)
+![From the rear](preview_rear.png)
+
+## Files
+
+| File | What | Filament slots |
+| --- | --- | --- |
+| `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
+| `atomwatch_case_lid.3mf` | Lid with a 40 mm x 1 mm badge recess, raised atom logo and two ribs | 1 blue PLA, 2 yellow PLA |
+| `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
+
+Both are Bambu Studio projects with each part already assigned to its slot.
+Slot numbers follow the badge project: 1 blue, 2 yellow, 3 black (matte PLA),
+4 white. Load the matching filament in each AMS slot before slicing.
+
+## Printing
+
+- Print both as placed: tray floor down, lid underside down. No supports are
+  designed in.
+- The side walls are frames round large port windows, so the beam over each
+  window is a bridge about 46 mm long. If it sags, turn on supports for the
+  tray only.
+- 0.2 mm layers, 3 walls. The lid is a solid slab with normal infill.
+
+## Assembly
+
+1. Cut two 18 mm lengths of 1.75 mm filament.
+2. Set the lid on the tray and push one length through each hinge, from the
+   outside in. The hole is tight in the tray post and loose in the lid knuckle.
+3. Press the lid shut. The two front tongues snap over the lid's edge. Pull a
+   tongue outward to release it.
+4. Drop the badge into the recess. A dot of glue keeps it there.
+
+## What the build checks
+
+`python3 make_case.py --device DEVICE.stl` rebuilds the files and checks that
+every part is watertight, that the closed lid and tray do not overlap, how far
+the lid swings before touching the tray (210 degrees), and that no point on
+M5Stack's device model falls inside a wall.
+
+## Known unknowns
+
+- **Keycap height.** The official model has no keycaps. The lid clears the
+  shell by 1.2 mm (`KEY_ROOM`); measure your keys and change it if they stand
+  taller.
+- **Fit.** Wall clearance is 0.4 mm a side (`CLR`).
+- **Latches.** The tongues flex about 0.9 mm. Untested in PLA.
+- **Add-on Caps.** The rear is open between the hinge posts, but the lid's
+  swing with a Cap fitted is unchecked.
+- **Camera hole** in the floor suits the standard model; it is harmless on the
+  Lite.
+
+Opening positions come from M5Stack's published `CardputerZero.stl`.
