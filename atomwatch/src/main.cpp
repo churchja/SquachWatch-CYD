@@ -58,17 +58,26 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     const bool keys = kb.open(keyPath, err);
     if (keys) std::fprintf(stderr, "atomwatch: keys %s\n", kb.path().c_str());
     else std::fprintf(stderr, "atomwatch: no keyboard (%s); showing screens only\n", err.c_str());
+    std::string radios = "LISTENING";
     if (live) {
-        if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
-        if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
-        std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
-        if (wifi.open("", 15, err)) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s every 15 s\n", wifi.iface().c_str());
+        // A radio that will not start is reported on the screen; the app carries on with the other.
+        const bool bt = ble.open(0, err);
+        if (!bt) std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str());
+        else {
+            if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
+            std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
+        }
+        const bool wf = wifi.open("", 15, err);
+        if (wf) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s every 15 s\n", wifi.iface().c_str());
         else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", err.c_str());
+        radios = std::string("BLUETOOTH ") + (bt ? "ON" : "OFF") + "   WI-FI " + (wf ? "ON" : "OFF");
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
 
     enum class Screen { BOOT, HOME, LOG, ALERT } screen = Screen::BOOT, back = Screen::HOME;
     ContactStore store; UiCtx ui; Canvas c;
+    ui.status = radios;
+    if (live) ui.battery = -1;                       // unknown until the fuel gauge answers; never show a made-up figure
     size_t next = 0;
     bool haveOpened = false; uint8_t openedMac[6] = {0}; Radio openedRadio = Radio::BLE;
     uint32_t alertUntil = 0;
@@ -109,6 +118,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         if (screen == Screen::BOOT) { screen = Screen::HOME; continue; }
         if (screen == Screen::HOME) {
             if (k == Key::L) screen = Screen::LOG;
+            else if (k == Key::BACK) break;                 // ESC on the home screen: back to the launcher
         } else if (screen == Screen::LOG) {
             if (k == Key::UP && ui.selected > 0) ui.selected--;
             else if (k == Key::DOWN && ui.selected + 1 < rows && ui.selected < 5) ui.selected++;
@@ -179,8 +189,10 @@ static int selfTest() {
 }
 
 int main(int argc, char** argv) {
-    if (argc < 2) return usage();
+    // Started with no arguments (as the launcher does): be the detector.
+    if (argc < 2) return runDevice({}, true, "/dev/fb_lcd", "", "", 0);
     const std::string cmd = argv[1];
+    if (cmd == "-h" || cmd == "--help" || cmd == "help") { usage(); return 0; }
     std::string screen, replay, out, fbPath = "/dev/fb_lcd", geometry, keyPath;
     int select = 0, frames = 0, seconds = 20;
     bool live = false;

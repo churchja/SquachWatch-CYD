@@ -85,7 +85,7 @@ void drawBoot(Canvas& c, const UiCtx&) {
 
 void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
     c.clear(BG);
-    header(c, "ATOMWATCH", fmt("%d%% ", u.battery) + clockAt(u, u.nowMs));
+    header(c, "ATOMWATCH", (u.battery >= 0 ? fmt("%d%% ", u.battery) : std::string()) + clockAt(u, u.nowMs));
 
     const int cx = 62, cy = 88, R = 50;
     for (int r : {R, 33, 17}) c.ellipse(cx, cy, r, r, DIM);
@@ -118,9 +118,9 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, fmt("LAST: %s %d dBm", shortKind(k->type), (int)k->rssi), SOFT, 1);
     else
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
-    c.text(x, 134, "LISTENING", SOFT, 1);
+    c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, "S:SCAN  L:LOG  D:DESK  ESC:MENU");
+    footer(c, "L:LOG   ESC:EXIT");
     c.scanlines();
 }
 

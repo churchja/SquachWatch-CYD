@@ -1,4 +1,4 @@
 boot 320x170 50d364c0
-home 320x170 ec086e03
+home 320x170 ddbbe4cf
 log 320x170 a2354092
 alert 320x170 2bb06570

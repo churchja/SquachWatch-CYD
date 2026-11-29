@@ -19,8 +19,21 @@ build:
 test: atomwatch
 	sh tests/run.sh
 
+# Put ATOMWATCH in the CardputerZero launcher's menu. Run on the device: sudo make install
+APPL := /usr/share/APPLaunch
+install: atomwatch
+	install -d $(APPL)/bin $(APPL)/applications $(APPL)/share/images
+	install -m 0755 atomwatch $(APPL)/bin/atomwatch
+	install -m 0644 launcher/atomwatch_100.png $(APPL)/share/images/atomwatch_100.png
+	install -m 0644 launcher/atomwatch.desktop $(APPL)/applications/atomwatch.desktop
+	setcap cap_net_raw,cap_net_admin+eip $(APPL)/bin/atomwatch
+	@echo "Installed. ATOMWATCH appears in the launcher within a few seconds."
+
+uninstall:
+	rm -f $(APPL)/bin/atomwatch $(APPL)/share/images/atomwatch_100.png $(APPL)/applications/atomwatch.desktop
+
 clean:
 	rm -rf build atomwatch tests/out
 
 -include $(wildcard build/*.d)
-.PHONY: test clean
+.PHONY: test clean install uninstall

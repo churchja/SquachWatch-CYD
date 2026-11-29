@@ -5,6 +5,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <linux/capability.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <sstream>
 #include <unistd.h>
 
@@ -62,6 +65,23 @@ void parseIwScan(const std::string& text, uint32_t nowMs, std::vector<Observatio
     flush();
 }
 
+// When ATOMWATCH runs from the launcher it is an ordinary user holding only the
+// network capabilities granted by `setcap`. Those do not pass to a child process
+// unless they are made "ambient", so do that before running `iw`.
+static void passNetAdminToChildren() {
+    __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
+    __user_cap_data_struct d[2];
+    if (syscall(SYS_capget, &h, d) != 0) return;
+    d[0].inheritable |= 1u << CAP_NET_ADMIN;
+    if (syscall(SYS_capset, &h, d) != 0) return;
+    prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_NET_ADMIN, 0, 0);
+}
+
+static std::string iwPath() {
+    for (const char* p : {"/usr/sbin/iw", "/sbin/iw", "/usr/bin/iw"}) if (access(p, X_OK) == 0) return p;
+    return "";
+}
+
 static std::string firstWireless() {
     DIR* d = opendir("/sys/class/net");
     if (!d) return "";
@@ -79,14 +99,15 @@ bool WifiScanner::open(const std::string& iface, int periodSeconds, std::string&
     iface_ = iface.empty() ? firstWireless() : iface;
     if (iface_.empty()) { err = "no wireless interface found"; return false; }
     for (char c : iface_) if (!(std::isalnum((unsigned char)c) || c == '-' || c == '_')) { err = "bad interface name"; return false; }
-    if (std::system("command -v iw >/dev/null 2>&1") != 0) { err = "the 'iw' tool is not installed (sudo apt install iw)"; return false; }
+    if (iwPath().empty()) { err = "the 'iw' tool is not installed (sudo apt install iw)"; return false; }
+    passNetAdminToChildren();
     stop_ = false;
     thread_ = std::thread(&WifiScanner::loop, this, periodSeconds);
     return true;
 }
 
 void WifiScanner::loop(int periodSeconds) {
-    const std::string cmd = "iw dev " + iface_ + " scan -u 2>/dev/null";
+    const std::string cmd = iwPath() + " dev " + iface_ + " scan -u 2>/dev/null";
     while (!stop_) {
         std::string text;
         if (FILE* f = popen(cmd.c_str(), "r")) {

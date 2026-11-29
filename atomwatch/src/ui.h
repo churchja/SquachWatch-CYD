@@ -10,6 +10,7 @@ struct UiCtx {
     int      battery = 82;              // percent
     uint32_t nowMs = 0;                 // replay time of "now"
     int      selected = 0;              // highlighted log row
+    std::string status = "LISTENING";   // one line on the home screen: which radios are working
 };
 
 void drawBoot (Canvas& c, const UiCtx& u);

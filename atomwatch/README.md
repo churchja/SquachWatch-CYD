@@ -22,12 +22,32 @@ USB adapter.
 ## On the device
 
 ```
-sudo apt install -y git g++ make
+sudo apt install -y git g++ make libcap2-bin
 git clone -b atomwatch-port --depth 1 https://github.com/churchja/SquachWatch-CYD
 cd SquachWatch-CYD/atomwatch && make && make test
-sudo ./atomwatch scan --seconds 20        # radio check: prints what Bluetooth and Wi-Fi hear
-sudo ./atomwatch run --live               # the detector, on the screen
-sudo ./atomwatch run --replay tests/fixture.replay   # or play back the test recording
+sudo make install
+```
+
+`make install` adds ATOMWATCH to the CardputerZero launcher's menu: the program
+goes to `/usr/share/APPLaunch/bin`, its menu entry and icon beside it, and it is
+given the two network capabilities it needs so it can scan without running as
+root. Start it from the launcher. `sudo make uninstall` removes all of it.
+
+**Run it from the launcher, not from SSH.** The launcher locks the screen (turns
+the backlight off) after 30 idle seconds and wakes on a key press. ATOMWATCH
+takes the keyboard while it runs, so if you start it over SSH the launcher never
+sees a key and the screen stays dark. Started from the menu, the launcher pauses
+itself and hands the screen over.
+
+Keys: any key leaves the boot screen, `L` opens the log, the arrow keys move,
+`OK` opens a contact, `ESC` goes back, and `ESC` on the home screen returns to
+the launcher. Holding the Home key for five seconds also closes it.
+
+For checks over SSH:
+
+```
+sudo ./atomwatch scan --seconds 30        # prints what Bluetooth and Wi-Fi hear
+./atomwatch run --replay tests/fixture.replay --frames 50   # plays the test recording
 ```
 
 A new flagged device takes over the screen with its alert card for six seconds,
