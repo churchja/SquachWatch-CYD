@@ -48,7 +48,7 @@ M5Stack's device model falls inside a wall.
 ## Known unknowns
 
 - **Keycap height.** The official model has no keycaps. The lid clears the
-  shell by 1.2 mm (`KEY_ROOM`); measure your keys and change it if they stand
+  shell by 2.0 mm (`KEY_ROOM`); measure your keys and change it if they stand
   taller.
 - **Fit.** Wall clearance is 0.4 mm a side (`CLR`).
 - **Latches.** The tongues flex about 0.9 mm. Untested in PLA.
