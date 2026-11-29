@@ -4,6 +4,7 @@
 //   atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
 //   atomwatch scan [--seconds N]          print what the Bluetooth scanner hears
 //   atomwatch selftest                    decode a built-in HCI packet
+//   atomwatch iwparse FILE                classify a saved `iw scan -u` listing
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,7 @@
 #include "model.h"
 #include "replay.h"
 #include "ui.h"
+#include "wifi.h"
 #include "signatures.h"
 
 static int usage() {
@@ -25,7 +27,8 @@ static int usage() {
         "       atomwatch render boot|home|log|alert --replay FILE --out FILE.png [--select N]\n"
         "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
         "       atomwatch scan [--seconds N]\n"
-        "       atomwatch selftest\n");
+        "       atomwatch selftest\n"
+        "       atomwatch iwparse FILE\n");
     return 2;
 }
 
@@ -48,9 +51,10 @@ static int batteryPercent() {                 // best effort: the fuel gauge, if
 // climb as you watch. With live = true they come from the Bluetooth scanner.
 static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
-    Framebuffer fb; Keyboard kb; BleScanner ble; std::string err;
+    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; std::string err;
     if (!fb.open(fbPath, geometry, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
     std::fprintf(stderr, "atomwatch: screen %s: %s\n", fbPath.c_str(), fb.describe().c_str());
+    std::fprintf(stderr, "atomwatch: backlight: %s\n", backlightOn().c_str());
     const bool keys = kb.open(keyPath, err);
     if (keys) std::fprintf(stderr, "atomwatch: keys %s\n", kb.path().c_str());
     else std::fprintf(stderr, "atomwatch: no keyboard (%s); showing screens only\n", err.c_str());
@@ -58,6 +62,8 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
         if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
         std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
+        if (wifi.open("", 15, err)) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s every 15 s\n", wifi.iface().c_str());
+        else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", err.c_str());
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
 
@@ -73,7 +79,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     for (int frame = 0; !stopping && (maxFrames <= 0 || frame < maxFrames); frame++) {
         ui.nowMs = live ? monoMs() - t0 : (uint32_t)frame * frameMs;
         heard.clear();
-        if (live) ble.drain(ui.nowMs, heard);
+        if (live) { ble.drain(ui.nowMs, heard); wifi.drain(ui.nowMs, heard); }
         else while (next < obs.size() && obs[next].tMs <= ui.nowMs) heard.push_back(obs[next++]);
         for (const Observation& o : heard) {
             if (!store.ingest(o)) continue;
@@ -135,15 +141,21 @@ static int runScan(int seconds) {
     if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
     ContactStore store; std::vector<Observation> heard; unsigned long adverts = 0;
+    WifiScanner wifi;
+    if (wifi.open("", 10, err)) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s\n", wifi.iface().c_str());
+    else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", err.c_str());
     const uint32_t t0 = monoMs();
     while (!stopping && monoMs() - t0 < (uint32_t)seconds * 1000u) {
         heard.clear(); ble.drain(monoMs() - t0, heard);
         adverts += heard.size();
+        wifi.drain(monoMs() - t0, heard);
         for (const Observation& o : heard)
             if (store.ingest(o)) if (const Contact* k = store.find(o.radio, o.mac)) { std::printf("FLAGGED "); printContact(*k); std::fflush(stdout); }
         usleep(100000);
     }
-    std::printf("heard %lu advertisements from %u devices in %d s; %u flagged\n", adverts, (unsigned)store.all().size(), seconds, store.countFlagged());
+    wifi.close();
+    std::printf("Bluetooth: %lu advertisements from %u devices. Wi-Fi: %u access points from %u scan(s), %u failed. %d s, %u flagged\n",
+                adverts, store.countRadio(Radio::BLE), store.countRadio(Radio::WIFI), wifi.scans(), wifi.failures(), seconds, store.countFlagged());
     for (const Contact* k : store.flagged()) printContact(*k);
     return adverts > 0 ? 0 : 3;
 }
@@ -174,6 +186,7 @@ int main(int argc, char** argv) {
     bool live = false;
     int i = 2;
     if (cmd == "render") { if (argc < 3) return usage(); screen = argv[2]; i = 3; }
+    if (cmd == "iwparse") i = 3;                       // its file name is not an option
     for (; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--replay" && i + 1 < argc) replay = argv[++i];
@@ -189,6 +202,24 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "selftest") return selfTest();
+    if (cmd == "iwparse") {
+        if (argc < 3) return usage();
+        FILE* f = std::fopen(argv[2], "r");
+        if (!f) { std::fprintf(stderr, "atomwatch: cannot open %s\n", argv[2]); return 1; }
+        std::string text; char buf[4096]; size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, n);
+        std::fclose(f);
+        std::vector<Observation> got; parseIwScan(text, 0, got);
+        ContactStore st;
+        for (const Observation& o : got) st.ingest(o);
+        for (const Observation& o : got)
+            if (const Contact* k = st.find(o.radio, o.mac)) {
+                std::printf("ch%-3u \"%s\" ", (unsigned)o.channel, o.ssid.c_str()); printContact(*k);
+                if (k->type == DetectionType::DRONE) std::printf("      serial=%s type=%s\n", k->rid.serial, RemoteId::uaTypeName(k->rid.uaType));
+            }
+        std::printf("access points=%u flagged=%u\n", (unsigned)got.size(), st.countFlagged());
+        return 0;
+    }
     if (cmd == "scan") return runScan(seconds);
     if (cmd == "run" && live) return runDevice({}, true, fbPath, geometry, keyPath, frames);
 

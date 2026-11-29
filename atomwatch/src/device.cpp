@@ -79,6 +79,33 @@ void Framebuffer::close() {
     fd_ = -1; mem_ = nullptr; mapped_ = false;
 }
 
+static bool readInt(const std::string& path, long& v) {
+    FILE* f = std::fopen(path.c_str(), "r"); if (!f) return false;
+    const int n = std::fscanf(f, "%ld", &v); std::fclose(f); return n == 1;
+}
+static bool writeInt(const std::string& path, long v) {
+    FILE* f = std::fopen(path.c_str(), "w"); if (!f) return false;
+    const bool ok = std::fprintf(f, "%ld\n", v) > 0; return std::fclose(f) == 0 && ok;
+}
+
+std::string backlightOn() {
+    DIR* d = opendir("/sys/class/backlight");
+    if (!d) return "no backlight control exposed";
+    std::string report;
+    while (dirent* e = readdir(d)) {
+        if (e->d_name[0] == '.') continue;
+        const std::string base = std::string("/sys/class/backlight/") + e->d_name;
+        long cur = -1, max = -1, power = -1;
+        readInt(base + "/brightness", cur); readInt(base + "/max_brightness", max); readInt(base + "/bl_power", power);
+        report += std::string(e->d_name) + " brightness " + std::to_string(cur) + "/" + std::to_string(max) + " power " + std::to_string(power);
+        if (power > 0 && writeInt(base + "/bl_power", 0)) report += ", powered on";
+        if (cur == 0 && max > 0 && writeInt(base + "/brightness", max * 7 / 10)) report += ", raised from zero";
+        report += "; ";
+    }
+    closedir(d);
+    return report.empty() ? "no backlight control exposed" : report;
+}
+
 static std::string findKeypad() {
     DIR* d = opendir("/dev/input");
     if (!d) return "";

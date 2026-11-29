@@ -38,3 +38,18 @@ for r in rows:
     if r[0] == "BLE": out.append("BLE %d %s %d %s" % (r[1], r[2], r[3], r[4].hex().upper()))
     else: out.append("WIFI %d %s %d %d %s" % r[1:])
 open(os.path.join(os.path.dirname(__file__), "fixture.replay"), "w").write("\n".join(out) + "\n")
+
+# A hand-written listing in the layout `iw dev wlan0 scan -u` prints, for the Wi-Fi parser.
+rid_ie = bytes([0x0D, 0x00, 0xF2, 0x19, 0x01]) + basic        # app code, counter, message pack of one Basic ID
+def bss(mac, freq, sig, ssid, extra=()):
+    L = ["BSS %s(on wlan0)" % mac, "\tlast seen: 100.000s [boottime]", "\tfreq: %s" % freq, "\tbeacon interval: 100 TUs",
+         "\tcapability: ESS Privacy (0x0411)", "\tsignal: %s dBm" % sig, "\tlast seen: 0 ms ago", "\tSSID: %s" % ssid,
+         "\tSupported rates: 1.0* 2.0* 5.5* 11.0*"]
+    return L + ["\t" + e for e in extra]
+iw = []
+iw += bss("02:00:00:00:10:01", "2437.0", "-52.00", "HomeNet", ["DS Parameter set: channel 6", "Vendor specific: OUI 00:50:f2, data: 02 01 01 00"])
+iw += bss("02:00:00:00:10:02", "2462", "-71.00", "flock-A1B2C3", ["DS Parameter set: channel 11"])
+iw += bss("02:00:00:00:10:03", "5180.0", "-80.00", "\\x00\\x00\\x00\\x00")
+iw += bss("02:00:00:00:10:04", "2437.0", "-64.00", "", ["Vendor specific: OUI fa:0b:bc, data: " + " ".join("%02x" % b for b in rid_ie)])
+iw += ["BSS not-an-address", "\tSSID: junk"]
+open(os.path.join(os.path.dirname(__file__), "iw_sample.txt"), "w").write("\n".join(iw) + "\n")

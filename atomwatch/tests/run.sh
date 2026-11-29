@@ -23,6 +23,10 @@ if diff -u tests/expected_render.txt tests/out/render.txt; then echo "PASS rende
 $bin selftest > tests/out/selftest.txt || true
 if diff -u tests/expected_selftest.txt tests/out/selftest.txt; then echo "PASS hci decode"; else echo "FAIL hci decode"; fail=1; fi
 
+# The Wi-Fi scan-listing parser, on a hand-written listing (no radio needed).
+$bin iwparse tests/iw_sample.txt > tests/out/iwparse.txt
+if diff -u tests/expected_iwparse.txt tests/out/iwparse.txt; then echo "PASS wifi listing"; else echo "FAIL wifi listing"; fail=1; fi
+
 # Malformed input must be refused, not crash.
 printf 'BLE 1 not-a-mac -50 00\n' > tests/out/bad.replay
 if $bin classify --replay tests/out/bad.replay 2>/dev/null; then echo "FAIL bad input accepted"; fail=1; else echo "PASS bad input refused"; fi

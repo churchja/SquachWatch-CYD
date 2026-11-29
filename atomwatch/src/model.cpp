@@ -107,6 +107,12 @@ static Verdict classifyBle(const Observation& o) {
 }
 
 static Verdict classifyWifi(const Observation& o) {
+    // Remote ID carried in a beacon's vendor element (payload holds the elements a scan reported)
+    if (!o.payload.empty()) {
+        RemoteId::Info probe;
+        if (RemoteId::mergeBeacon(o.payload.data(), (uint16_t)o.payload.size(), probe, o.tMs))
+            return hit(DetectionType::DRONE, confidenceFor(DetectionType::DRONE), "REMOTE ID");
+    }
     if (!o.ssid.empty()) {
         const DetectionType t = lookupSsid(o.ssid.c_str());
         if (t != DetectionType::UNKNOWN) {
@@ -126,6 +132,12 @@ Verdict classify(const Observation& o) {
     return o.radio == Radio::BLE ? classifyBle(o) : classifyWifi(o);
 }
 
+static void mergeRid(Contact& c, const Observation& o) {
+    if (c.type != DetectionType::DRONE || o.payload.empty()) return;
+    if (o.radio == Radio::BLE) RemoteId::merge(o.payload.data(), (uint8_t)std::min<size_t>(o.payload.size(), 255), c.rid, o.tMs);
+    else RemoteId::mergeBeacon(o.payload.data(), (uint16_t)o.payload.size(), c.rid, o.tMs);
+}
+
 bool ContactStore::ingest(const Observation& o) {
     const Verdict v = classify(o);
     for (Contact& c : contacts_) {
@@ -135,16 +147,14 @@ bool ContactStore::ingest(const Observation& o) {
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
-        if (c.type == DetectionType::DRONE && !o.payload.empty())
-            RemoteId::merge(o.payload.data(), (uint8_t)std::min<size_t>(o.payload.size(), 255), c.rid, o.tMs);
+        mergeRid(c, o);
         return promoted;
     }
     Contact c;
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1;
-    if (c.type == DetectionType::DRONE && !o.payload.empty())
-        RemoteId::merge(o.payload.data(), (uint8_t)std::min<size_t>(o.payload.size(), 255), c.rid, o.tMs);
+    mergeRid(c, o);
     if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
         auto victim = contacts_.end();
         for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
