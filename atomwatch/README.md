@@ -11,11 +11,24 @@ Linux, 320 x 170 screen), built in this fork of
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Classifier, contact store and the four screens, running on a PC against recorded observations | Done, tested here |
-| 2 | On the device: screen and keyboard, then live Bluetooth scanning | Not started |
-| 3 | Live Wi-Fi capture (needs monitor mode) | Not started |
+| 2a | On the device: draw to the LCD framebuffer, read the keypad, replay a recording | Written, tested against stand-in framebuffers here, not yet run on the device |
+| 2b | Live Bluetooth scanning | Not started |
+| 3 | Live Wi-Fi. The built-in radio reports no monitor mode, so this will use ordinary scans, or a USB adapter | Not started |
 
-Nothing in this directory has run on a CardputerZero yet. There is no display,
-keyboard or radio code here: it renders to PNG files and reads replay files.
+There is no radio code yet. On the device it plays back a recording.
+
+## On the device
+
+```
+sudo apt install -y git g++ make
+git clone -b atomwatch-port --depth 1 https://github.com/churchja/SquachWatch-CYD
+cd SquachWatch-CYD/atomwatch && make && make test
+sudo ./atomwatch run --replay tests/fixture.replay
+```
+
+It draws to `/dev/fb_lcd` and reads the `tca8418` keypad. Any key leaves the
+boot screen, `L` opens the log, the arrow keys move, `OK` opens a contact, `ESC`
+goes back and `Q` quits. It needs `sudo` to open the screen and the keypad.
 
 ## Build and test
 
