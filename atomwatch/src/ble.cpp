@@ -39,6 +39,16 @@ bool parseHciAdvertising(const uint8_t* b, size_t len, uint32_t nowMs, std::vect
     return true;
 }
 
+// Bluetooth can be switched off at the radio level ("rfkill"). Ask the kernel to switch it back on.
+static bool unblockBluetooth() {
+    struct { uint32_t idx; uint8_t type, op, soft, hard; } ev = {0, 2 /* bluetooth */, 3 /* change all */, 0, 0};
+    const int fd = ::open("/dev/rfkill", O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    const bool ok = write(fd, &ev, sizeof ev) == (ssize_t)sizeof ev;
+    ::close(fd);
+    return ok;
+}
+
 bool BleScanner::command(uint16_t opcode, const uint8_t* params, uint8_t plen) {
     uint8_t pkt[4 + 32] = {PKT_COMMAND, (uint8_t)(opcode & 0xFF), (uint8_t)(opcode >> 8), plen};
     std::memcpy(pkt + 4, params, plen);
@@ -48,9 +58,17 @@ bool BleScanner::command(uint16_t opcode, const uint8_t* params, uint8_t plen) {
 bool BleScanner::open(int dev, std::string& err) {
     fd_ = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI_);
     if (fd_ < 0) { err = std::string("Bluetooth socket: ") + std::strerror(errno) + " (run with sudo)"; return false; }
-    if (ioctl(fd_, HCIDEVUP_, dev) < 0 && errno != EALREADY) {
-        err = std::string("cannot power up hci") + std::to_string(dev) + ": " + std::strerror(errno);
-        if (errno == ERFKILL) err += " (try: sudo rfkill unblock bluetooth)";
+    auto powerUp = [&] { return ioctl(fd_, HCIDEVUP_, dev) == 0 || errno == EALREADY; };
+    bool up = powerUp();
+    if (!up && errno == ERFKILL && unblockBluetooth()) {
+        usleep(400000);                                  // give the adapter a moment to come back
+        up = powerUp();
+        switchedOn_ = up;
+    }
+    if (!up) {
+        const int e = errno;
+        err = std::string("cannot power up hci") + std::to_string(dev) + ": " + std::strerror(e);
+        if (e == ERFKILL) err += " (try: sudo rfkill unblock bluetooth)";
         close(); return false;
     }
     sockaddr_hci_ a{};

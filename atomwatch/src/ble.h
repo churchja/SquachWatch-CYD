@@ -19,8 +19,10 @@ public:
     void drain(uint32_t nowMs, std::vector<Observation>& out);   // everything heard since the last call
     void close();                                   // stops the scan
     int  fd() const { return fd_; }
+    bool switchedOn() const { return switchedOn_; } // true if Bluetooth was off and open() switched it on
     ~BleScanner() { close(); }
 private:
     bool command(uint16_t opcode, const uint8_t* params, uint8_t plen);
     int fd_ = -1;
+    bool switchedOn_ = false;
 };

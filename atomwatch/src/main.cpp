@@ -56,6 +56,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     else std::fprintf(stderr, "atomwatch: no keyboard (%s); showing screens only\n", err.c_str());
     if (live) {
         if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
+        if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
         std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
@@ -131,6 +132,7 @@ static void printContact(const Contact& k) {
 static int runScan(int seconds) {
     BleScanner ble; std::string err;
     if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
+    if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
     ContactStore store; std::vector<Observation> heard; unsigned long adverts = 0;
     const uint32_t t0 = monoMs();

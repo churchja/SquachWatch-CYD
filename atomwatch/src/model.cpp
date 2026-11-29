@@ -84,7 +84,11 @@ static Verdict classifyBle(const Observation& o) {
         } else if (type == 0xFF && dn >= 2) {                        // manufacturer data
             const uint16_t id = (uint16_t)(d[0] | (d[1] << 8));
             const DetectionType t = lookupMfgId(id);
-            if (t != DetectionType::UNKNOWN) return hit(t, confidenceFor(t), mfgIdName(id));
+            // Apple's company ID alone is every iPhone, Mac and pair of AirPods. Upstream
+            // only calls it a tracker when the Find My payload check passes as well, and
+            // that check already ran above and said no. So an AIRTAG verdict from the
+            // company ID by itself is not a detection.
+            if (t != DetectionType::UNKNOWN && t != DetectionType::AIRTAG) return hit(t, confidenceFor(t), mfgIdName(id));
         } else if ((type == 0x08 || type == 0x09) && dn >= 1) {      // local name
             char name[32];
             const size_t k = std::min(dn, sizeof name - 1);

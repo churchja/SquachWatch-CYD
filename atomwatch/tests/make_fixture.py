@@ -29,6 +29,8 @@ rows = [
   ("BLE",  11000, "C1:00:00:00:00:09", -66, rid(basic)),
   ("BLE",  12000, "C1:00:00:00:00:09", -64, rid(loc)),
   ("BLE",  60000, "C1:00:00:00:00:02", -55, ad(0xFF, bytes([0x4C, 0x00, 0x12, 0x19, 0x10]) + bytes(24))),
+  # An ordinary Apple device (Nearby Info). Apple's company ID with no Find My frame is NOT a tracker.
+  ("BLE",  61000, "C1:00:00:00:00:0A", -48, ad(0x01, b"\x1a") + ad(0xFF, bytes([0x4C, 0x00, 0x10, 0x05, 0x01, 0x18, 0xAA, 0xBB, 0xCC]))),
 ]
 out = []
 for r in rows:
