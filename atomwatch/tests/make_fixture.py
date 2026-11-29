@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Writes tests/fixture.replay: synthetic observations built by hand from the
+public formats (Bluetooth advertisement structures, ASTM F3411 Remote ID).
+Nothing here was captured from a real device. Deterministic: no clock, no RNG."""
+import struct, os
+
+def ad(t, data): return bytes([len(data) + 1, t]) + data
+
+def rid(msg): return ad(0x16, bytes([0xFA, 0xFF, 0x0D, 0x00]) + msg)   # UUID FFFA, app code 0D, counter
+
+basic = bytes([0x02, 0x12]) + b"ATOMTEST0001".ljust(20, b"\0") + bytes(3)   # serial number, quadcopter
+alt = int((120 + 1000) / 0.5)
+loc = (bytes([0x12, 0x20, 0, 0, 0]) + struct.pack("<ii", int(40.0 * 1e7), int(-87.5 * 1e7))
+       + bytes(2) + struct.pack("<H", alt) + bytes(8))
+assert len(basic) == 25 and len(loc) == 25
+
+rows = [
+  "# ATOMWATCH test fixture. Synthetic data, see make_fixture.py.",
+  ("WIFI", 1000,  "02:00:00:00:00:01", -70, 6, "HomeNet"),
+  ("WIFI", 2000,  "02:00:00:00:00:02", -75, 1, "CoffeeShop Guest"),
+  ("BLE",  3000,  "C1:00:00:00:00:01", -80, ad(0x01, b"\x06") + ad(0x09, b"Headphones")),
+  ("BLE",  4000,  "C1:00:00:00:00:02", -58, ad(0xFF, bytes([0x4C, 0x00, 0x12, 0x19, 0x10]) + bytes(24))),
+  ("BLE",  5000,  "C1:00:00:00:00:03", -74, ad(0x01, b"\x06") + ad(0x09, b"HC-05")),
+  ("BLE",  6000,  "C1:00:00:00:00:04", -66, ad(0x03, bytes([0xED, 0xFE]))),
+  ("BLE",  7000,  "C1:00:00:00:00:05", -81, ad(0x03, bytes([0x5F, 0xFD]))),
+  ("BLE",  8000,  "C1:00:00:00:00:06", -69, ad(0x16, bytes([0x5A, 0xFD, 0x00, 0x00]))),
+  ("WIFI", 9000,  "02:00:00:00:00:07", -71, 11, "flock-A1B2C3"),
+  ("WIFI", 10000, "02:00:00:00:00:08", -77, 6, "AXON-X81234567"),
+  ("BLE",  11000, "C1:00:00:00:00:09", -66, rid(basic)),
+  ("BLE",  12000, "C1:00:00:00:00:09", -64, rid(loc)),
+  ("BLE",  60000, "C1:00:00:00:00:02", -55, ad(0xFF, bytes([0x4C, 0x00, 0x12, 0x19, 0x10]) + bytes(24))),
+]
+out = []
+for r in rows:
+    if isinstance(r, str): out.append(r); continue
+    if r[0] == "BLE": out.append("BLE %d %s %d %s" % (r[1], r[2], r[3], r[4].hex().upper()))
+    else: out.append("WIFI %d %s %d %d %s" % r[1:])
+open(os.path.join(os.path.dirname(__file__), "fixture.replay"), "w").write("\n".join(out) + "\n")

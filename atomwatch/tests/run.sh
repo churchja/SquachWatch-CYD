@@ -1,0 +1,26 @@
+#!/bin/sh
+# ATOMWATCH smoke tests. Run from the atomwatch/ directory: make test
+set -eu
+bin=./atomwatch
+fx=tests/fixture.replay
+mkdir -p tests/out
+fail=0
+
+$bin classify --replay $fx > tests/out/classify.txt
+if diff -u tests/expected_classify.txt tests/out/classify.txt; then echo "PASS classify"; else echo "FAIL classify"; fail=1; fi
+
+: > tests/out/render.txt
+for s in boot home log alert; do
+    $bin render $s --replay $fx --out tests/out/$s.png --select 1 >> tests/out/render.txt
+    # PNG signature, then IHDR width 320 and height 170 (big-endian, bytes 16-23)
+    sig=$(od -An -tx1 -N8 tests/out/$s.png | tr -d ' \n')
+    dim=$(od -An -tx1 -j16 -N8 tests/out/$s.png | tr -d ' \n')
+    if [ "$sig" = "89504e470d0a1a0a" ] && [ "$dim" = "00000140000000aa" ]; then echo "PASS png $s"; else echo "FAIL png $s"; fail=1; fi
+done
+if diff -u tests/expected_render.txt tests/out/render.txt; then echo "PASS render hashes"; else echo "FAIL render hashes"; fail=1; fi
+
+# Malformed input must be refused, not crash.
+printf 'BLE 1 not-a-mac -50 00\n' > tests/out/bad.replay
+if $bin classify --replay tests/out/bad.replay 2>/dev/null; then echo "FAIL bad input accepted"; fail=1; else echo "PASS bad input refused"; fi
+
+exit $fail
