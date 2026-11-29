@@ -61,6 +61,10 @@ public:
     unsigned countRadio(Radio r) const;
     unsigned countType(DetectionType t) const;
     unsigned countFlagged() const;
+    const Contact* find(Radio r, const uint8_t* mac) const;
+    // Ordinary contacts not heard for `ageMs` are forgotten; flagged ones are kept.
+    void prune(uint32_t nowMs, uint32_t ageMs);
+    static constexpr size_t MAX_CONTACTS = 600;
 private:
     std::vector<Contact> contacts_;
 };

@@ -11,11 +11,13 @@ Linux, 320 x 170 screen), built in this fork of
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Classifier, contact store and the four screens, running on a PC against recorded observations | Done, tested here |
-| 2a | On the device: draw to the LCD framebuffer, read the keypad, replay a recording | Written, tested against stand-in framebuffers here, not yet run on the device |
-| 2b | Live Bluetooth scanning | Not started |
-| 3 | Live Wi-Fi. The built-in radio reports no monitor mode, so this will use ordinary scans, or a USB adapter | Not started |
+| 2a | On the device: draw to the LCD framebuffer, read the keypad, replay a recording | Built and passed its tests on a CardputerZero; screen and keypad found |
+| 2b | Live Bluetooth scanning, passive, through a raw HCI socket | Written; the packet decoder is tested, the radio path is not yet run on the device |
+| 3a | Live Wi-Fi from ordinary scans (network names and addresses) on the built-in radio | Planned |
+| 3b | Raw Wi-Fi capture with a USB adapter that supports monitor mode: deauth floods, evil twins, Wi-Fi Remote ID | Planned, waiting on the adapter |
 
-There is no radio code yet. On the device it plays back a recording.
+The built-in Wi-Fi reports no monitor mode, which is why raw capture needs a
+USB adapter.
 
 ## On the device
 
@@ -23,8 +25,14 @@ There is no radio code yet. On the device it plays back a recording.
 sudo apt install -y git g++ make
 git clone -b atomwatch-port --depth 1 https://github.com/churchja/SquachWatch-CYD
 cd SquachWatch-CYD/atomwatch && make && make test
-sudo ./atomwatch run --replay tests/fixture.replay
+sudo ./atomwatch scan --seconds 20        # radio check: prints what Bluetooth hears
+sudo ./atomwatch run --live               # the detector, on the screen
+sudo ./atomwatch run --replay tests/fixture.replay   # or play back the test recording
 ```
+
+A new flagged device takes over the screen with its alert card for six seconds,
+or until you press a key. Ordinary devices are forgotten two minutes after they
+were last heard; flagged ones are kept until you quit. Nothing is written to disk.
 
 It draws to `/dev/fb_lcd` and reads the `tca8418` keypad. Any key leaves the
 boot screen, `L` opens the log, the arrow keys move, `OK` opens a contact, `ESC`

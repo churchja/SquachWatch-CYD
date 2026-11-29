@@ -19,6 +19,10 @@ for s in boot home log alert; do
 done
 if diff -u tests/expected_render.txt tests/out/render.txt; then echo "PASS render hashes"; else echo "FAIL render hashes"; fail=1; fi
 
+# The Bluetooth packet decoder, on a built-in packet (no radio needed).
+$bin selftest > tests/out/selftest.txt || true
+if diff -u tests/expected_selftest.txt tests/out/selftest.txt; then echo "PASS hci decode"; else echo "FAIL hci decode"; fail=1; fi
+
 # Malformed input must be refused, not crash.
 printf 'BLE 1 not-a-mac -50 00\n' > tests/out/bad.replay
 if $bin classify --replay tests/out/bad.replay 2>/dev/null; then echo "FAIL bad input accepted"; fail=1; else echo "PASS bad input refused"; fi

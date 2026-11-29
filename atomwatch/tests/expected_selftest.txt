@@ -1,0 +1,4 @@
+parse=1 reports=2
+01:02:03:04:05:06 rssi=-60 bytes=4 TILE
+11:12:13:14:15:16 rssi=-80 bytes=5 UNKNOWN
+truncated=0 reports=0

@@ -4,8 +4,9 @@
 Two prints, both written as Bambu Studio 3MF projects:
 
     atomwatch_case_tray.3mf   tray with hinge posts and two snap latches
-    atomwatch_case_lid.3mf    chamfered lid with a 40 mm x 1 mm badge recess,
+    atomwatch_case_lid.3mf    chamfered lid with an EMPTY 40 mm x 1 mm emblem recess,
                               plus raised yellow accents (atom logo, two ribs)
+    atomwatch_emblem_blank.3mf  a plain 39.6 mm x 1 mm disc for that recess
 
 The lid hinges on the rear edge. Each hinge is one post on the tray and one
 knuckle on the lid, joined by a short length of 1.75 mm filament as the pin.
@@ -64,6 +65,8 @@ LATCH_FREE_Z = ZR - 14.0     # the tongue is free to flex above this height
 # ---- badge recess and accents -----------------------------------------------
 BADGE_C = (W / 2, D / 2)
 RECESS_R, RECESS_DEPTH = 20.0, 1.0
+PUSH_R = 2.5                 # push-out hole under the emblem
+EMBLEM_R = 19.8              # blank emblem disc: 39.6 mm, a slide-in fit in the 40 mm recess
 ACCENT_H = 0.8
 ATOM_C, ATOM_R = (10.5, 44.5), 7.0
 
@@ -164,6 +167,8 @@ def build_lid():
                          + [(FY1 - 1.0, ZR), (FY1 - 1.0, ZR + 3.5)]).convex_hull
     lid = union(lid, *[prism_x(knuckle, a, b) for a, b in KNUCKLES])
     cuts = [cyl_z(BADGE_C[0], BADGE_C[1], RECESS_R, ZR + LID_T - RECESS_DEPTH, ZR + LID_T + 1),
+            # a hole through the middle of the recess, to push an emblem back out from underneath
+            cyl_z(BADGE_C[0], BADGE_C[1], PUSH_R, ZR - 1, ZR + LID_T),
             cyl_x(AX_Y, AX_Z, PIN_LOOSE, X0 - 1, X1 + 1)]
     for xc in LATCH_X:      # a ledge on the front edge for each latch hook to grip
         cuts.append(box(xc - LATCH_HALF - 0.5, xc + LATCH_HALF + 0.5, FY0 - 1, -2.1, ZR - 0.1, ZR + 2.5))
@@ -320,11 +325,16 @@ def main():
                     [("Lid (blue PLA)", l, 1), ("Atom logo and ribs (yellow PLA)", a, 2)],
                     "Hinged lid with a 40 mm x 1 mm badge recess. Print as placed, underside down, no supports. "
                     "Slot 1 blue PLA, slot 2 yellow PLA. The badge prints separately and drops into the recess.")
+    blank = cyl_z(0.0, 0.0, EMBLEM_R, 0.0, RECESS_DEPTH)
+    write_bambu_3mf(os.path.join(HERE, "atomwatch_emblem_blank.3mf"), "ATOMWATCH emblem blank",
+                    [("Emblem blank (39.6 x 1.0 mm)", blank, 1)],
+                    "A plain 39.6 mm x 1.0 mm disc that sits flush in the lid's 40 mm x 1 mm recess. "
+                    "Build any emblem on top of it, or print it as is.")
     if args.stl_dir:
         os.makedirs(args.stl_dir, exist_ok=True)
         for name, m in (("tray", tray), ("lid", lid), ("accents", accents)):
             m.export(os.path.join(args.stl_dir, name + ".stl"))
-    print("wrote atomwatch_case_tray.3mf and atomwatch_case_lid.3mf")
+    print("wrote atomwatch_case_tray.3mf, atomwatch_case_lid.3mf and atomwatch_emblem_blank.3mf")
     raise SystemExit(0 if ok else 1)
 
 

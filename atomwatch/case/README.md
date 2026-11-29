@@ -13,7 +13,8 @@ yet, so treat the first print as a fit test.
 | File | What | Filament slots |
 | --- | --- | --- |
 | `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
-| `atomwatch_case_lid.3mf` | Lid with a 40 mm x 1 mm badge recess, raised atom logo and two ribs | 1 blue PLA, 2 yellow PLA |
+| `atomwatch_case_lid.3mf` | Lid with an empty 40 mm x 1 mm emblem recess, raised atom logo and two ribs | 1 blue PLA, 2 yellow PLA |
+| `atomwatch_emblem_blank.3mf` | A plain 39.6 mm x 1.0 mm disc that sits flush in the recess: a base for any emblem | 1 blue PLA |
 | `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
 
 Both are Bambu Studio projects with each part already assigned to its slot.
@@ -36,7 +37,15 @@ Slot numbers follow the badge project: 1 blue, 2 yellow, 3 black (matte PLA),
    outside in. The hole is tight in the tray post and loose in the lid knuckle.
 3. Press the lid shut. The two front tongues snap over the lid's edge. Pull a
    tongue outward to release it.
-4. Drop the badge into the recess. A dot of glue keeps it there.
+4. Drop an emblem into the recess. Emblems are separate prints, never part of
+   the lid, so they can be swapped. A 5 mm hole through the middle of the recess
+   lets you push one back out from underneath. Use a removable fixing, such as
+   a dab of glue stick or thin double-sided tape, if you plan to change it.
+
+![The lid with its recess empty](preview_lid_empty.png)
+
+Any emblem that is 39.6 mm across with a 1.0 mm base fits flush; whatever it
+carries above 1.0 mm stands proud of the lid.
 
 ## What the build checks
 

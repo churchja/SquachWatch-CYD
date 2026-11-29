@@ -1,13 +1,17 @@
 // ATOMWATCH command line. New code for this fork (GPL-3.0-or-later).
 //   atomwatch classify --replay FILE
 //   atomwatch render boot|home|log|alert --replay FILE --out FILE.png [--select N]
-//   atomwatch run --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
+//   atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
+//   atomwatch scan [--seconds N]          print what the Bluetooth scanner hears
+//   atomwatch selftest                    decode a built-in HCI packet
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <unistd.h>
 #include <string>
+#include <ctime>
+#include "ble.h"
 #include "canvas.h"
 #include "device.h"
 #include "model.h"
@@ -19,42 +23,81 @@ static int usage() {
     std::fprintf(stderr,
         "usage: atomwatch classify --replay FILE\n"
         "       atomwatch render boot|home|log|alert --replay FILE --out FILE.png [--select N]\n"
-        "       atomwatch run --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n");
+        "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
+        "       atomwatch scan [--seconds N]\n"
+        "       atomwatch selftest\n");
     return 2;
 }
 
 static volatile sig_atomic_t stopping = 0;
 static void onSignal(int) { stopping = 1; }
 
-// The on-device loop. Replay observations arrive in real time, so the counts climb as you watch.
-static int runDevice(const std::vector<Observation>& obs, const std::string& fbPath, const std::string& geometry,
+static uint32_t monoMs() {
+    timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)(t.tv_sec * 1000ull + t.tv_nsec / 1000000);
+}
+static int batteryPercent() {                 // best effort: the fuel gauge, if the kernel exposes one
+    for (const char* p : {"/sys/class/power_supply/bq27220-0/capacity", "/sys/class/power_supply/battery/capacity",
+                          "/sys/class/power_supply/BAT0/capacity"}) {
+        if (FILE* f = std::fopen(p, "r")) { int v = -1; const int n = std::fscanf(f, "%d", &v); std::fclose(f); if (n == 1) return v; }
+    }
+    return -1;
+}
+
+// The on-device loop. With a replay, observations arrive in real time so the counts
+// climb as you watch. With live = true they come from the Bluetooth scanner.
+static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
-    Framebuffer fb; Keyboard kb; std::string err;
+    Framebuffer fb; Keyboard kb; BleScanner ble; std::string err;
     if (!fb.open(fbPath, geometry, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
     std::fprintf(stderr, "atomwatch: screen %s: %s\n", fbPath.c_str(), fb.describe().c_str());
     const bool keys = kb.open(keyPath, err);
     if (keys) std::fprintf(stderr, "atomwatch: keys %s\n", kb.path().c_str());
     else std::fprintf(stderr, "atomwatch: no keyboard (%s); showing screens only\n", err.c_str());
+    if (live) {
+        if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
+        std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
+    }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
 
-    enum class Screen { BOOT, HOME, LOG, ALERT } screen = Screen::BOOT;
+    enum class Screen { BOOT, HOME, LOG, ALERT } screen = Screen::BOOT, back = Screen::HOME;
     ContactStore store; UiCtx ui; Canvas c;
-    size_t next = 0; const Contact* opened = nullptr;
+    size_t next = 0;
+    bool haveOpened = false; uint8_t openedMac[6] = {0}; Radio openedRadio = Radio::BLE;
+    uint32_t alertUntil = 0;
     const int frameMs = 200;
+    const uint32_t t0 = monoMs();
+    if (live) { const time_t now = time(nullptr); tm lt; localtime_r(&now, &lt); ui.clockMin = lt.tm_hour * 60 + lt.tm_min; }
+    std::vector<Observation> heard;
     for (int frame = 0; !stopping && (maxFrames <= 0 || frame < maxFrames); frame++) {
-        ui.nowMs = (uint32_t)frame * frameMs;
-        while (next < obs.size() && obs[next].tMs <= ui.nowMs) store.ingest(obs[next++]);
+        ui.nowMs = live ? monoMs() - t0 : (uint32_t)frame * frameMs;
+        heard.clear();
+        if (live) ble.drain(ui.nowMs, heard);
+        else while (next < obs.size() && obs[next].tMs <= ui.nowMs) heard.push_back(obs[next++]);
+        for (const Observation& o : heard) {
+            if (!store.ingest(o)) continue;
+            if (screen == Screen::ALERT && ui.nowMs < alertUntil) continue;     // one alert at a time
+            // a new flagged contact: take over the screen for a few seconds
+            if (screen != Screen::ALERT) back = screen == Screen::BOOT ? Screen::HOME : screen;
+            std::memcpy(openedMac, o.mac, 6); openedRadio = o.radio; haveOpened = true;
+            screen = Screen::ALERT; alertUntil = ui.nowMs + 6000;
+        }
+        if (frame % 25 == 0) {
+            if (live) store.prune(ui.nowMs, 120000);                            // forget ordinary devices after 2 minutes
+            const int b = batteryPercent(); if (b >= 0) ui.battery = b;
+        }
+        if (screen == Screen::ALERT && alertUntil && ui.nowMs >= alertUntil) { screen = back; alertUntil = 0; }
         const int rows = (int)store.flagged().size();
         if (ui.selected >= rows) ui.selected = rows > 0 ? rows - 1 : 0;
         switch (screen) {
             case Screen::BOOT:  drawBoot(c, ui); break;
             case Screen::HOME:  drawHome(c, ui, store); break;
             case Screen::LOG:   drawLog(c, ui, store); break;
-            case Screen::ALERT: drawAlert(c, ui, store, opened); break;
+            case Screen::ALERT: drawAlert(c, ui, store, haveOpened ? store.find(openedRadio, openedMac) : nullptr); break;
         }
         fb.show(c);
         const Key k = keys ? kb.poll(frameMs) : (usleep(frameMs * 1000), Key::NONE);
-        if (k == Key::NONE) { if (!keys && frame == 15) screen = Screen::HOME; continue; }
+        if (k == Key::NONE) { if (!keys && frame == 15 && screen == Screen::BOOT) screen = Screen::HOME; continue; }
         if (k == Key::QUIT) break;
         if (screen == Screen::BOOT) { screen = Screen::HOME; continue; }
         if (screen == Screen::HOME) {
@@ -62,21 +105,71 @@ static int runDevice(const std::vector<Observation>& obs, const std::string& fbP
         } else if (screen == Screen::LOG) {
             if (k == Key::UP && ui.selected > 0) ui.selected--;
             else if (k == Key::DOWN && ui.selected + 1 < rows && ui.selected < 5) ui.selected++;
-            else if (k == Key::OK && rows > 0) { opened = store.flagged()[ui.selected]; screen = Screen::ALERT; }
+            else if (k == Key::OK && rows > 0) {
+                const Contact* k2 = store.flagged()[ui.selected];
+                std::memcpy(openedMac, k2->mac, 6); openedRadio = k2->radio; haveOpened = true;
+                back = Screen::LOG; screen = Screen::ALERT; alertUntil = 0;       // opened by hand: stays until a key
+            }
             else if (k == Key::BACK || k == Key::L || k == Key::S) screen = Screen::HOME;
         } else if (screen == Screen::ALERT) {
-            screen = Screen::LOG;
+            screen = back; alertUntil = 0;
         }
     }
     if (maxFrames <= 0) { Canvas blank; blank.clear(Rgb{0, 0, 0}); fb.show(blank); }   // leave the screen dark on exit
     return 0;
 }
 
+static void printContact(const Contact& k) {
+    std::printf("%-4s %s %-11s %-9s %-5s seen=%u rssi=%d %s\n", k.radio == Radio::BLE ? "BLE" : "WIFI",
+                macStr(k.mac).c_str(), detectionTypeName(k.type), shortKind(k.type),
+                k.type == DetectionType::UNKNOWN ? "-" :
+                k.conf == Confidence::HIGH_CONF ? "HIGH" : k.conf == Confidence::MED_CONF ? "MED" : "LOW",
+                k.seen, (int)k.rssi, k.label.c_str());
+}
+
+// Listen for a while and print a summary. No screen, no keyboard: a radio check.
+static int runScan(int seconds) {
+    BleScanner ble; std::string err;
+    if (!ble.open(0, err)) { std::fprintf(stderr, "atomwatch: Bluetooth: %s\n", err.c_str()); return 1; }
+    std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
+    ContactStore store; std::vector<Observation> heard; unsigned long adverts = 0;
+    const uint32_t t0 = monoMs();
+    while (!stopping && monoMs() - t0 < (uint32_t)seconds * 1000u) {
+        heard.clear(); ble.drain(monoMs() - t0, heard);
+        adverts += heard.size();
+        for (const Observation& o : heard)
+            if (store.ingest(o)) if (const Contact* k = store.find(o.radio, o.mac)) { std::printf("FLAGGED "); printContact(*k); std::fflush(stdout); }
+        usleep(100000);
+    }
+    std::printf("heard %lu advertisements from %u devices in %d s; %u flagged\n", adverts, (unsigned)store.all().size(), seconds, store.countFlagged());
+    for (const Contact* k : store.flagged()) printContact(*k);
+    return adverts > 0 ? 0 : 3;
+}
+
+static int selfTest() {
+    // One LE advertising report event holding two reports: a Tile (service 0xFEED) and a plain named device.
+    const uint8_t pkt[] = {0x04, 0x3E, 0x1F, 0x02, 0x02,
+        0x00, 0x01, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x04, 0x03, 0x03, 0xED, 0xFE, 0xC4,
+        0x03, 0x00, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11, 0x05, 0x04, 0x09, 'P', 'A', 'D', 0xB0};
+    std::vector<Observation> out;
+    const bool ok = parseHciAdvertising(pkt, sizeof pkt, 0, out);
+    std::printf("parse=%d reports=%u\n", ok, (unsigned)out.size());
+    for (const Observation& o : out) {
+        const Verdict v = classify(o);
+        std::printf("%s rssi=%d bytes=%u %s\n", macStr(o.mac).c_str(), (int)o.rssi, (unsigned)o.payload.size(), detectionTypeName(v.type));
+    }
+    const uint8_t bad[] = {0x04, 0x3E, 0x1F, 0x02, 0x05, 0x00, 0x01};          // claims five reports, holds none
+    std::vector<Observation> none;
+    std::printf("truncated=%d reports=%u\n", parseHciAdvertising(bad, sizeof bad, 0, none), (unsigned)none.size());
+    return ok && out.size() == 2 ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return usage();
     const std::string cmd = argv[1];
     std::string screen, replay, out, fbPath = "/dev/fb_lcd", geometry, keyPath;
-    int select = 0, frames = 0;
+    int select = 0, frames = 0, seconds = 20;
+    bool live = false;
     int i = 2;
     if (cmd == "render") { if (argc < 3) return usage(); screen = argv[2]; i = 3; }
     for (; i < argc; i++) {
@@ -88,8 +181,14 @@ int main(int argc, char** argv) {
         else if (a == "--geometry" && i + 1 < argc) geometry = argv[++i];
         else if (a == "--keys" && i + 1 < argc) keyPath = argv[++i];
         else if (a == "--frames" && i + 1 < argc) frames = std::atoi(argv[++i]);
+        else if (a == "--seconds" && i + 1 < argc) seconds = std::atoi(argv[++i]);
+        else if (a == "--live") live = true;
         else return usage();
     }
+
+    if (cmd == "selftest") return selfTest();
+    if (cmd == "scan") return runScan(seconds);
+    if (cmd == "run" && live) return runDevice({}, true, fbPath, geometry, keyPath, frames);
 
     std::vector<Observation> obs;
     ContactStore store;
@@ -98,7 +197,7 @@ int main(int argc, char** argv) {
     if (!replay.empty()) {
         std::string err;
         if (!loadReplay(replay, obs, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
-        if (cmd == "run") return runDevice(obs, fbPath, geometry, keyPath, frames);
+        if (cmd == "run") return runDevice(obs, false, fbPath, geometry, keyPath, frames);
         for (const Observation& o : obs) { store.ingest(o); if (o.tMs > ui.nowMs) ui.nowMs = o.tMs; }
     }
 

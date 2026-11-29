@@ -141,8 +141,25 @@ bool ContactStore::ingest(const Observation& o) {
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1;
     if (c.type == DetectionType::DRONE && !o.payload.empty())
         RemoteId::merge(o.payload.data(), (uint8_t)std::min<size_t>(o.payload.size(), 255), c.rid, o.tMs);
+    if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
+        auto victim = contacts_.end();
+        for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
+            if (it->type == DetectionType::UNKNOWN && (victim == contacts_.end() || it->lastMs < victim->lastMs)) victim = it;
+        if (victim == contacts_.end()) return false; // every slot holds a flagged contact; keep them
+        contacts_.erase(victim);
+    }
     contacts_.push_back(c);
     return v.type != DetectionType::UNKNOWN;
+}
+
+const Contact* ContactStore::find(Radio r, const uint8_t* mac) const {
+    for (const Contact& c : contacts_) if (c.radio == r && std::memcmp(c.mac, mac, 6) == 0) return &c;
+    return nullptr;
+}
+
+void ContactStore::prune(uint32_t nowMs, uint32_t ageMs) {
+    contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(), [&](const Contact& c) {
+        return c.type == DetectionType::UNKNOWN && nowMs - c.lastMs > ageMs; }), contacts_.end());
 }
 
 std::vector<const Contact*> ContactStore::flagged() const {
