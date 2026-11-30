@@ -115,6 +115,7 @@ std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
     return {
         {"ALERTS", cfg_.alerts ? "ON" : "OFF"},
         {"SOUND", cfg_.sound ? "ON" : "OFF"},
+        {"SCREEN", cfg_.amber ? "AMBER" : "GREEN"},
         {"QUIET FOR", ui.quietLeftMin > 0 ? std::to_string(ui.quietLeftMin) + " MIN" : "OFF"},
         {"ALERT FILTER", cfg_.alertFilter == 0 ? "ALL" : cfg_.alertFilter == 1 ? "LIKELY+" : "SURE ONLY"},
         {"TYPES", off == 0 ? "ALL ON  >" : std::to_string(off) + " OFF  >"},
@@ -424,6 +425,7 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
             if (row == "ALERTS") cfg_.alerts = !cfg_.alerts;
             else if (row == "SOUND") cfg_.sound = !cfg_.sound;
+            else if (row == "SCREEN") { cfg_.amber = !cfg_.amber; settingsLoaded(); }
             else if (row == "QUIET FOR") {              // not saved: it ends by itself
                 quietChoice_ = (quietChoice_ + 1) % 4;
                 quietUntil_ = QUIET_MIN[quietChoice_] ? nowMs + (uint32_t)QUIET_MIN[quietChoice_] * 60000u : 0;

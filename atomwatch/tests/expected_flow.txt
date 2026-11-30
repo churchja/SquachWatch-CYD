@@ -59,6 +59,7 @@ press ESC                          -> HOME             flagged=11 row=0
 press S (settings)                 -> SETTINGS         flagged=11 row=0
 press down                         -> SETTINGS         flagged=11 row=0
 press down                         -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
 press OK (quiet for 30 min)        -> SETTINGS         flagged=11 row=0
                                       quiet minutes left: 30
 press down                         -> SETTINGS         flagged=11 row=0
@@ -106,6 +107,6 @@ spam flood: two minutes on -> HOME, contacts=0, flooding=0
 spam flood: a single tag afterwards -> CARD, flagged=1
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
-sounds: click=38 clack=33 tick=2 alert=1 danger=0
+sounds: click=39 clack=33 tick=2 alert=1 danger=0
 alert_filter=1 types_off=1048576
 saves=12 alert_seconds=15 ignored=0 watched=2

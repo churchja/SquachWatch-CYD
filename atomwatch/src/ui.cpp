@@ -1,4 +1,5 @@
 #include "ui.h"
+#include <cstring>
 #include "bee_bitmap.h"
 #include "signatures.h"
 #include <cmath>
@@ -41,7 +42,7 @@ static void orbit(Canvas& c, int cx, int cy, int rx, int ry, double deg, Rgb col
 
 // The bee, from this fork's own drawing (see bee_bitmap.h).
 static void bee(Canvas& c, int x, int y) {
-    static const Rgb pal[3] = {BG, PANEL, GREEN};
+    const Rgb pal[3] = {BG, PANEL, GREEN};
     c.blit2(x, y, BEE_W, BEE_H, BEE_BITS, pal);
 }
 
@@ -113,7 +114,17 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
 
 void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, const std::string& title) {
     c.clear(BG);
-    header(c, "< " + title + " >", f.empty() ? std::string() : fmt(u.listHeld ? "HELD %d OF %u" : "%d OF %u", u.selected + 1, (unsigned)f.size()));
+    // The six lists as a strip of tabs, the showing one inverted; left and right step along it.
+    static const char* const TABS[6][2] = {{"FLAGGED", "FLAGGED"}, {"ALL DEVICES", "ALL"}, {"WI-FI", "WI-FI"}, {"BLUETOOTH", "BT"}, {"BEACONS", "BEACONS"}, {"IGNORED", "IGNORED"}};
+    int tx = 4;
+    for (const auto& t : TABS) {
+        const int w = (int)std::strlen(t[1]) * 6 + 8;
+        if (title == t[0]) { c.fillRect(tx, 3, w, 15, GREEN); c.text(tx + 4, 7, t[1], BG, 1); }
+        else c.text(tx + 4, 7, t[1], SOFT, 1);
+        tx += w + 2;
+    }
+    if (!f.empty()) c.textRight(Canvas::W - 4, 7, fmt(u.listHeld ? "HELD %d/%u" : "%d/%u", u.selected + 1, (unsigned)f.size()), GREEN, 1);
+    c.hline(0, 21, Canvas::W, DIM);
     c.text(6, 25, "TIME", SOFT, 1); c.text(78, 25, "KIND", SOFT, 1);
     c.text(193, 25, "WHAT", SOFT, 1); c.textRight(Canvas::W - 16, 25, "SIG", SOFT, 1);
     const int rows = 6, rowH = 19, y0 = 36;
@@ -154,7 +165,11 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
 
     const int x = 10, xr = Canvas::W - 10;
     auto row = [&](int y, const char* label, const std::string& v) {
-        c.text(x, y, label, fg, 2); c.textRight(xr, y, clip(v, 18), fg, 2);
+        const std::string val = clip(v, 18);
+        c.text(x, y, label, fg, 2); c.textRight(xr, y, val, fg, 2);
+        // a dotted leader from the label out to its value, as on an instrument panel
+        const int from = x + (int)std::strlen(label) * 12 + 4, to = xr - (int)val.size() * 12 - 4;
+        for (int dx = from; dx < to; dx += 4) c.px(dx, y + 12, fg);
     };
     const bool bcn = k->type == DetectionType::IBEACON && k->beacon.have;
     if (bcn && !k->beaconName.empty()) row(32, "OWNER", k->beaconName);

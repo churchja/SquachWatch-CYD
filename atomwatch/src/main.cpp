@@ -384,7 +384,7 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("D (scan view)", Key::D);                              // straight to what the radios hear
     press("ESC", Key::BACK);
     press("S (settings)", Key::S);
-    press("down", Key::DOWN); press("down", Key::DOWN); press("OK (quiet for 30 min)", Key::OK);
+    press("down", Key::DOWN); press("down", Key::DOWN); press("down", Key::DOWN); press("OK (quiet for 30 min)", Key::OK);
     std::printf("%-34s    quiet minutes left: %d\n", "", app.ui.quietLeftMin);
     press("down", Key::DOWN); press("OK (alert filter)", Key::OK);
     press("down", Key::DOWN); press("OK (types)", Key::OK);
@@ -480,7 +480,7 @@ static int flowTest(const std::vector<Observation>& obs) {
         step(Key::OTHER);                                         // past the boot screen
         ap(1, "CorpNet", 2); ap(2, "veh912", 2);
         std::printf("my alerts: before any pattern -> %s, flagged=%u\n", App::name(a4.screen()), st.countFlagged());
-        step(Key::S); for (int i = 0; i < 5; i++) step(Key::DOWN);
+        step(Key::S); for (int i = 0; i < 6; i++) step(Key::DOWN);
         std::printf("my alerts: settings row -> %s\n", App::name(a4.screen()));
         step(Key::OK); std::printf("my alerts: OK -> %s\n", App::name(a4.screen()));
         step(Key::OK); step(Key::OTHER, 'V'); step(Key::OK);       // one letter: refused
@@ -733,6 +733,7 @@ int main(int argc, char** argv) {
     }
     if (cmd == "render") {
         if (out.empty()) return usage();
+        if (const char* h = getenv("ATOMWATCH_HUE")) Pal::setHue(std::string(h) == "green" ? Pal::Hue::GREEN_ : Pal::Hue::AMBER);   // for checking the other hue
         Canvas c;
         if (screen == "boot") drawBoot(c, ui);
         else if (screen == "home") drawHome(c, ui, store);
@@ -753,7 +754,7 @@ int main(int argc, char** argv) {
             if (!plain) return usage();
             drawAlert(c, ui, store, plain);
         }
-        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"}, {"MY ALERTS", "2 SET  >"},
+        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"SCREEN", "AMBER"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"}, {"MY ALERTS", "2 SET  >"},
                                                          {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
         else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK  EXIT THE APP\nP  POWER OFF\nOTHER KEY  STAY");

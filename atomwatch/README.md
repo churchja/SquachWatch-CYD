@@ -53,6 +53,7 @@ script and prints where each key press lands; it is part of `make test`.
 | --- | --- | --- |
 | ALERTS | ON, OFF | Off: nothing takes over the screen; contacts still go to the log |
 | SOUND | ON, OFF | Off: no clicks, alert sounds or hunt ticks |
+| SCREEN | AMBER, GREEN | The one colour every screen is drawn in |
 | QUIET FOR | OFF, 30 MIN, 60 MIN, 240 MIN | Holds every alert for that long, then switches itself back off. The home screen counts it down. Not kept across a restart |
 | ALERT FILTER | ALL, LIKELY+, SURE ONLY | The lowest confidence allowed to take over the screen. Lower ones still go to the lists and the log. A watched device always gets through |
 | TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Smart speakers start off; everything else, retail beacons included, starts on |
@@ -327,3 +328,15 @@ backlight is the launcher's business and is not touched.
 If the device still dozes with ATOMWATCH open, something other than systemd is
 putting it to sleep, and `journalctl -b -1 | grep -iE "suspend|sleep"` after the
 next reboot will usually name it.
+
+## Look
+
+Each screen is drawn in one phosphor colour on a near-black of the same colour,
+in four strengths: amber `#FFB641` by default, or green `#1AFF80` (Settings,
+SCREEN). Red is kept for warnings: an attack, a spam flood. Lists carry a strip
+of tabs with the showing one inverted, a selected row is a solid block with dark
+text, values sit at the end of dotted leaders, and bars are built from blocks.
+
+The typeface is the 5x7 bitmap font from the original project's simulator, not
+Monofonto, and the scanline effect is off because it cut through the letters on
+a panel this small.

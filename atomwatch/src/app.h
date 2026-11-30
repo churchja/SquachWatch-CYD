@@ -31,8 +31,8 @@ public:
         std::function<void(Sfx)> sound;                        // make a noise
     };
 
-    App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) { store_.setTypesOff(cfg_.typesOff); }
-    void settingsLoaded() { store_.setTypesOff(cfg_.typesOff); }      // call after reading settings from disk
+    App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) { settingsLoaded(); }
+    void settingsLoaded() { store_.setTypesOff(cfg_.typesOff); Pal::setHue(cfg_.amber ? Pal::Hue::AMBER : Pal::Hue::GREEN_); }      // call after reading settings from disk
 
     void heard(const Observation& o, uint32_t nowMs);   // one observation from a radio or a recording
     void tick(uint32_t nowMs);                          // once a frame, before drawing
