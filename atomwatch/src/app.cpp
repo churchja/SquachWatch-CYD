@@ -6,7 +6,7 @@ const char* App::name(Screen s) {
     switch (s) {
         case Screen::BOOT: return "BOOT"; case Screen::HOME: return "HOME"; case Screen::LOG: return "LOG";
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
-        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::SPAM: return "SPAM WARNING"; default: return "CONFIRM_EXIT";
+        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::SPAM: return "SPAM WARNING"; case Screen::NAME: return "NAME ENTRY"; default: return "CONFIRM_EXIT";
     }
 }
 
@@ -172,21 +172,22 @@ void App::tick(uint32_t nowMs) {
 }
 
 // Every key press gets a sound: a clack when the screen changes, a click when something on it moves.
-bool App::key(Key k, uint32_t nowMs) {
+bool App::key(Key k, uint32_t nowMs, char typed) {
     if (k == Key::NONE) return true;
     const Screen was = screen_; const int row = ui.selected, srow = setRow_; const bool hadOpen = haveOpened_;
     uint8_t mac[6]; std::memcpy(mac, openedMac_, 6);
-    const bool stay = press(k, nowMs);
+    const std::string typedBefore = nameBuf_;
+    const bool stay = press(k, nowMs, typed);
     if (screen_ == Screen::HUNT && was != Screen::HUNT) nextTick_ = nowMs;
     if (screen_ != was) { if (was != Screen::BOOT) sfx(Sfx::CLACK); }
-    else if (row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
+    else if (typedBefore != nameBuf_ || row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
              || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
              || ((was == Screen::SETTINGS || was == Screen::TYPES) && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT || k == Key::UP || k == Key::DOWN))
              || (was == Screen::ALERT && (k == Key::W || k == Key::I || k == Key::S))) sfx(Sfx::CLICK);
     return stay;
 }
 
-bool App::press(Key k, uint32_t nowMs) {
+bool App::press(Key k, uint32_t nowMs, char typed) {
     const auto r = rows();
     const int rows = (int)r.size();
     switch (screen_) {
@@ -215,6 +216,22 @@ bool App::press(Key k, uint32_t nowMs) {
         else if (k == Key::BACK || k == Key::QUIT) screen_ = Screen::CONFIRM_EXIT;      // leaving the app asks first
         return true;
 
+    case Screen::NAME: {                                // typing a name for a beacon's owner
+        const Contact* cur = opened();
+        if (!cur || !cur->beacon.have) { screen_ = Screen::ALERT; return true; }
+        if (typed == '\b') { if (!nameBuf_.empty()) nameBuf_.pop_back(); }
+        else if (typed && typed != '\b') { if (nameBuf_.size() < 12) nameBuf_ += typed; }
+        else if (k == Key::OK) {                        // Enter: save, or remove if left empty
+            while (!nameBuf_.empty() && nameBuf_.back() == ' ') nameBuf_.pop_back();
+            store_.setBeaconLabel(cur->beacon.uuid, nameBuf_);
+            if (hooks_.saveLists) hooks_.saveLists();
+            ui.notice = nameBuf_.empty() ? "NAME REMOVED" : "NAMED " + nameBuf_; noticeUntil_ = nowMs + 1500;
+            screen_ = Screen::ALERT;
+        }
+        else if (k == Key::BACK) screen_ = Screen::ALERT;   // Esc: leave it as it was
+        return true;
+    }
+
     case Screen::SPAM:                                  // any key puts the warning away
         screen_ = back_ == Screen::LOG ? Screen::LOG : Screen::HOME;
         return true;
@@ -241,6 +258,8 @@ bool App::press(Key k, uint32_t nowMs) {
             ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen_ = Screen::HUNT;
         } else if (cur && k == Key::M) {
             screen_ = Screen::INFO;
+        } else if (cur && k == Key::N && cur->beacon.have) {
+            nameBuf_ = cur->beaconName; screen_ = Screen::NAME;
         } else if (cur && k == Key::S && !cur->ignored) {
             // Each press steps the snooze: 10 minutes, 30, an hour, four hours, then off again.
             static const int STEPS[] = {10, 30, 60, 240};
@@ -338,6 +357,7 @@ void App::draw(Canvas& c) {
         case Screen::INFO:  drawInfo(c, ui, opened()); break;
         case Screen::SETTINGS: drawSettings(c, settingsRows(), setRow_); break;
         case Screen::TYPES: drawSettings(c, typeRows(), typeRow_, "TYPES TO FLAG"); break;
+        case Screen::NAME: drawTextEntry(c, "NAME THIS OWNER", opened() ? "ALL BEACONS WITH UUID " + beaconUuid(opened()->beacon).substr(0, 13) + "..." : std::string(), nameBuf_, "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL"); break;
         case Screen::SPAM: drawConfirm(c, "SPAM: " + std::to_string(store_.floodCount()) + " FAKE TAGS", "SOMEONE NEARBY IS FAKING TRACKERS.  ANY KEY"); break;
         case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
     }

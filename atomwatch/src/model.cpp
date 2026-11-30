@@ -218,6 +218,7 @@ const char* kindOf(const Contact& k) {
 std::string titleOf(const Contact& k) {
     if (k.type == DetectionType::IBEACON && k.beacon.have) {           // deployment (start of its UUID), then site/unit
         char s[24]; std::snprintf(s, sizeof s, "%02X%02X %u/%u", k.beacon.uuid[0], k.beacon.uuid[1], k.beacon.major, k.beacon.minor);
+        if (!k.beaconName.empty()) return k.beaconName.substr(0, 7) + " " + std::to_string(k.beacon.minor);   // named: the name, then the unit
         return s;
     }
     if (k.type != DetectionType::UNKNOWN && !k.label.empty()) return k.label;
@@ -246,7 +247,7 @@ Heard ContactStore::ingest(const Observation& o) {
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
-        mergeRid(c, o); mergeBeacon(c, o);
+        mergeRid(c, o); mergeBeacon(c, o); nameBeacon(c);
         if (c.spam) {                                  // swept up in a flood, but it has stayed around: a real tag after all
             if (c.seen >= 6 && o.tMs - c.firstMs > FLOOD_QUIET_MS) { c.spam = false; return c.ignored ? Heard::NOTHING : Heard::NEW_FLAGGED; }
             return Heard::NOTHING;
@@ -262,7 +263,7 @@ Heard ContactStore::ingest(const Observation& o) {
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName;
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);
-    mergeRid(c, o); mergeBeacon(c, o);
+    mergeRid(c, o); mergeBeacon(c, o); nameBeacon(c);
     if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
         auto victim = contacts_.end();
         for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
@@ -319,6 +320,16 @@ unsigned ContactStore::countRadio(Radio r) const {
 }
 unsigned ContactStore::countType(DetectionType t) const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type == t; return n;
+}
+void ContactStore::nameBeacon(Contact& c) const {
+    c.beaconName.clear();
+    if (!c.beacon.have) return;
+    for (const BeaconLabel& l : labels_) if (std::memcmp(l.uuid, c.beacon.uuid, 16) == 0) { c.beaconName = l.name; return; }
+}
+void ContactStore::setBeaconLabel(const uint8_t* uuid, const std::string& name) {
+    labels_.erase(std::remove_if(labels_.begin(), labels_.end(), [&](const BeaconLabel& l) { return std::memcmp(l.uuid, uuid, 16) == 0; }), labels_.end());
+    if (!name.empty()) { BeaconLabel l; std::memcpy(l.uuid, uuid, 16); l.name = name; labels_.push_back(l); }
+    for (Contact& c : contacts_) nameBeacon(c);
 }
 unsigned ContactStore::countBeaconUuid(const uint8_t* uuid) const {
     unsigned n = 0;

@@ -24,17 +24,21 @@ private:
 // If a backlight is exposed and switched off, switch it on. Returns a line saying what it found.
 std::string backlightOn();
 
-enum class Key { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, QUIT, S, L, D, H, W, I, M, B, OTHER };
+enum class Key { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, QUIT, S, L, D, H, W, I, M, B, N, OTHER };
 
 class Keyboard {
 public:
     // path: "" to find the tca8418 keypad by name.
     bool open(const std::string& path, std::string& err);
     Key poll(int timeoutMs);             // waits up to timeoutMs for one key press
+    // The character on the key last returned by poll(), for typing: A-Z, 0-9, space, '-',
+    // '\b' for backspace, 0 for anything else.
+    char lastChar() const { return lastChar_; }
     void close();
     std::string path() const { return path_; }
     ~Keyboard() { close(); }
 private:
     int fd_ = -1;
+    char lastChar_ = 0;
     std::string path_;
 };

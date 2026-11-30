@@ -157,7 +157,8 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
         c.text(x, y, label, fg, 2); c.textRight(xr, y, clip(v, 18), fg, 2);
     };
     const bool bcn = k->type == DetectionType::IBEACON && k->beacon.have;
-    row(32, "TYPE", plain ? "NOT FLAGGED" : detectionTypeName(k->type));
+    if (bcn && !k->beaconName.empty()) row(32, "OWNER", k->beaconName);
+    else row(32, "TYPE", plain ? "NOT FLAGGED" : detectionTypeName(k->type));
     if (bcn) {                                          // a beacon's card is about which one it is and how near
         row(51, "SITE / UNIT", fmt("%u / %u", k->beacon.major, k->beacon.minor));
         const unsigned same = s.countBeaconUuid(k->beacon.uuid);
@@ -187,6 +188,7 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     else if (k->snoozeUntilMs > u.nowMs) c.textCenter(Canvas::W / 2, 138, fmt("SNOOZED FOR %u MORE MIN", (unsigned)((k->snoozeUntilMs - u.nowMs + 59999) / 60000)), fg, 1);
     else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
     footer(c, k->ignored ? "H:HUNT  I:STOP IGNORING  M:INFO  ESC:CLOSE"
+            : bcn ? "H:HUNT W:WATCH S:SNOOZE I:IGNORE N:NAME M:INFO ESC"
             : k->watched ? "H:HUNT W:UNWATCH S:SNOOZE I:IGNORE M:INFO ESC" : "H:HUNT W:WATCH S:SNOOZE I:IGNORE M:INFO ESC:CLOSE", fg, fg);
     c.scanlines();
 }
@@ -230,7 +232,7 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
     if (!k) { header(c, "INFO", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:BACK"); c.scanlines(); return; }
     const char* conf = k->conf == Confidence::HIGH_CONF ? "SURE" : k->conf == Confidence::MED_CONF ? "LIKELY" : "MAYBE";
     const bool plain = k->type == DetectionType::UNKNOWN;
-    header(c, kindOf(*k), plain ? "" : conf, severityOf(k->type) == Severity::ATTACK ? RED : plain ? GREEN : AMBER);
+    header(c, kindOf(*k), plain ? "" : !k->beaconName.empty() ? k->beaconName.c_str() : conf, severityOf(k->type) == Severity::ATTACK ? RED : plain ? GREEN : AMBER);
     int y = 27;
     const char* what = plain ? "An ordinary device. Nothing about it matches a known tracker, camera, drone or attack tool. "
                                "You can still hunt it by signal, watch for it coming back, or ignore it." : explainType(k->type);
@@ -266,6 +268,18 @@ void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::strin
         c.textRight(Canvas::W - 6, y, rows[top + i].second, val, 2);
     }
     footer(c, top + shown < n ? "ARROWS:MOVE (MORE BELOW)   OK:CHANGE   ESC:BACK" : "ARROWS:MOVE   OK:CHANGE   ESC:BACK");
+    c.scanlines();
+}
+
+void drawTextEntry(Canvas& c, const std::string& title, const std::string& about, const std::string& text, const std::string& hint) {
+    c.clear(BG);
+    header(c, title, "");
+    c.text(6, 32, about, SOFT, 1);
+    c.rect(6, 62, Canvas::W - 12, 34, GREEN);
+    c.text(14, 68, text + "_", AMBER, 3);
+    c.text(6, 110, "LETTERS, NUMBERS, SPACE AND DASH. UP TO 12 CHARACTERS.", DIM, 1);
+    c.text(6, 122, "LEAVE IT EMPTY TO REMOVE THE NAME.", DIM, 1);
+    footer(c, hint);
     c.scanlines();
 }
 

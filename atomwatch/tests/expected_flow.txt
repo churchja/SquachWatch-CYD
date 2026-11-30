@@ -41,6 +41,10 @@ press right (wi-fi)                -> LOG WI-FI        flagged=10 row=0
 press right (bluetooth)            -> LOG BLUETOOTH    flagged=10 row=0
 press right (beacons)              -> LOG BEACONS      flagged=10 row=0
 press OK (open a beacon)           -> CARD             flagged=10 row=0
+press N (name its owner)           -> NAME ENTRY       flagged=10 row=0
+typed SHOPX, backspace, space, S   -> NAME ENTRY       flagged=10 row=0
+press Enter (save)                 -> CARD             flagged=10 row=0
+                                      beacons now named SHOP S: 2, labels kept: 1
 press ESC                          -> LOG BEACONS      flagged=10 row=0
 press right (ignored)              -> LOG IGNORED      flagged=10 row=0
 press OK (open the ignored device) -> CARD             flagged=10 row=0
@@ -77,6 +81,6 @@ spam flood: two minutes on -> HOME, contacts=0, flooding=0
 spam flood: a single tag afterwards -> CARD, flagged=1
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
-sounds: click=29 clack=29 tick=2 alert=1 danger=0
+sounds: click=37 clack=31 tick=2 alert=1 danger=0
 alert_filter=1 types_off=1048576
-saves=10 alert_seconds=15 ignored=0 watched=2
+saves=11 alert_seconds=15 ignored=0 watched=2

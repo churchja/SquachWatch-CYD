@@ -53,6 +53,34 @@ bool saveMarks(const ContactStore& store, const std::string& path) {
     return std::rename(tmp.c_str(), path.c_str()) == 0;     // replace in one step, so a crash cannot leave half a file
 }
 
+bool loadBeaconLabels(ContactStore& store, const std::string& path) {
+    std::ifstream in(path);
+    if (!in) return false;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.size() < 34 || line[32] != ' ') continue;
+        uint8_t uuid[16]; bool ok = true;
+        for (int i = 0; i < 16 && ok; i++) {
+            unsigned v; ok = std::sscanf(line.c_str() + 2 * i, "%2x", &v) == 1; uuid[i] = (uint8_t)v;
+        }
+        if (ok) store.setBeaconLabel(uuid, line.substr(33, 12));
+    }
+    return true;
+}
+bool saveBeaconLabels(const ContactStore& store, const std::string& path) {
+    const std::string tmp = path + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::trunc);
+        if (!out) return false;
+        for (const auto& l : store.beaconLabels()) {
+            char hex[33]; for (int i = 0; i < 16; i++) std::snprintf(hex + 2 * i, 3, "%02X", l.uuid[i]);
+            out << hex << ' ' << l.name << '\n';
+        }
+        if (!out.flush()) return false;
+    }
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
 bool appendLog(const std::string& path, const Contact& c, time_t when, const char* event) {
     struct stat st;
     if (stat(path.c_str(), &st) == 0 && st.st_size > 1000000) std::rename(path.c_str(), (path + ".1").c_str());
@@ -63,6 +91,7 @@ bool appendLog(const std::string& path, const Contact& c, time_t when, const cha
     char t[32]; tm lt; localtime_r(&when, &lt);
     std::strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", &lt);
     std::string label = c.label;
+    if (!c.beaconName.empty()) label += " name=" + c.beaconName;
     if (c.beacon.have) label += " uuid=" + beaconUuid(c.beacon) + " major=" + std::to_string(c.beacon.major) + " minor=" + std::to_string(c.beacon.minor);
     for (char& ch : label) if (ch == ',' || ch == '\n' || ch == '\r') ch = ' ';
     out << t << ',' << event << ',' << (c.radio == Radio::BLE ? "BLE" : "WIFI") << ',' << macStr(c.mac) << ','

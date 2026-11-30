@@ -118,13 +118,14 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     ContactStore store; Settings cfg; Canvas c;
 
     // Kept between runs, live mode only: settings, the ignore and watch lists, and a log of flagged contacts.
-    std::string marksPath, logPath, settingsPath;
+    std::string marksPath, logPath, settingsPath, labelsPath;
     if (live) {
         const std::string dir = dataDir();
         if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists, settings and log are off\n");
         else {
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
+            labelsPath = dir + "/beacons.txt"; loadBeaconLabels(store, labelsPath);
             loadSettings(cfg, settingsPath);
             store.setTypesOff(cfg.typesOff);
             if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on %s\n", sound.device().empty() ? "the system default output" : sound.device().c_str());
@@ -135,7 +136,10 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         }
     }
     App::Hooks hooks;
-    hooks.saveLists = [&] { if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str()); };
+    hooks.saveLists = [&] {
+        if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str());
+        if (!labelsPath.empty() && !saveBeaconLabels(store, labelsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", labelsPath.c_str());
+    };
     hooks.saveSettings = [&] { if (!settingsPath.empty() && !saveSettings(cfg, settingsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", settingsPath.c_str()); };
     hooks.wifiPeriod = [&](int seconds) { wifi.setPeriod(seconds); };
     hooks.flagged = [&](const Contact& k, Heard h) { if (!logPath.empty()) appendLog(logPath, k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back"); };
@@ -164,7 +168,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         fb.show(c);
         const Key k = keys ? kb.poll(frameMs) : (usleep(frameMs * 1000), Key::NONE);
         if (k == Key::NONE) { if (!keys && frame == 15 && app.screen() == App::Screen::BOOT) app.key(Key::OTHER, now); continue; }
-        if (!app.key(k, now)) break;
+        if (!app.key(k, now, kb.lastChar())) break;
     }
     if (maxFrames <= 0) { Canvas blank; blank.clear(Rgb{0, 0, 0}); fb.show(blank); }   // leave the screen dark on exit
     return 0;
@@ -256,6 +260,15 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("right (bluetooth)", Key::RIGHT);
     press("right (beacons)", Key::RIGHT);
     press("OK (open a beacon)", Key::OK);
+    press("N (name its owner)", Key::N);
+    for (char ch : std::string("SHOPX")) { now += 200; app.key(Key::OTHER, now, ch); }
+    now += 200; app.key(Key::BACK, now, '\b');                   // backspace deletes; it does not cancel
+    now += 200; app.key(Key::OK, now, ' ');                      // space types a space; it does not save
+    now += 200; app.key(Key::S, now, 'S');                       // a command letter is just a letter here
+    show("typed SHOPX, backspace, space, S");
+    press("Enter (save)", Key::OK);
+    {   unsigned named = 0; for (const Contact& k : store.all()) named += k.beaconName == "SHOP S";
+        std::printf("%-34s    beacons now named SHOP S: %u, labels kept: %u\n", "", named, (unsigned)store.beaconLabels().size()); }
     press("ESC", Key::BACK);
     press("right (ignored)", Key::RIGHT);
     press("OK (open the ignored device)", Key::OK);
@@ -477,6 +490,7 @@ int main(int argc, char** argv) {
             if (!b) return usage();
             if (screen == "beacon") drawAlert(c, ui, store, b); else drawInfo(c, ui, b);
         }
+        else if (screen == "name") drawTextEntry(c, "NAME THIS OWNER", "ALL BEACONS WITH UUID A70B11C2-D3E4...", "WALMART", "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL");
         else if (screen == "device") {                  // the card of an ordinary, unflagged device
             const Contact* plain = nullptr;
             for (const Contact& k : store.all()) if (k.type == DetectionType::UNKNOWN) { plain = &k; break; }

@@ -66,6 +66,7 @@ struct Contact {
     int8_t        rssi = 0;
     uint32_t      firstMs = 0, lastMs = 0;
     uint32_t      seen = 0;
+    std::string   beaconName;             // the owner's own name for this beacon's UUID, if they gave one
     Beacon        beacon;                 // iBeacons only
     RemoteId::Info rid;                   // drones only
     bool          ignored = false;        // on the owner's ignore list: counted, never flagged or alerted
@@ -106,6 +107,10 @@ public:
     unsigned countRadio(Radio r) const;
     unsigned countType(DetectionType t) const;
     unsigned countFlagged() const;
+    // The owner's names for beacon UUIDs ("WALMART"). An empty name removes one. Applied to every beacon listed.
+    struct BeaconLabel { uint8_t uuid[16]; std::string name; };
+    void setBeaconLabel(const uint8_t* uuid, const std::string& name);
+    const std::vector<BeaconLabel>& beaconLabels() const { return labels_; }
     unsigned countBeaconUuid(const uint8_t* uuid) const;      // beacons in range sharing a UUID, this one included
     const Contact* find(Radio r, const uint8_t* mac) const;
     // Ordinary contacts not heard for `ageMs` are forgotten; flagged ones are kept.
@@ -121,6 +126,8 @@ private:
     std::vector<Contact> contacts_;
     std::vector<Mark> ignored_, watched_;
     uint32_t typesOff_ = 0;
+    std::vector<BeaconLabel> labels_;
+    void nameBeacon(Contact& c) const;
     std::vector<uint32_t> trackerNew_;                        // when each recent new tracker tag was first heard
     bool flood_ = false; unsigned floodCount_ = 0; uint32_t floodLastMs_ = 0;
 };

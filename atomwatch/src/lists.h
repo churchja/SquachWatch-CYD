@@ -13,6 +13,10 @@ std::string dataDir();
 bool loadMarks(ContactStore& store, const std::string& path);
 bool saveMarks(const ContactStore& store, const std::string& path);
 
+// The owner's names for beacon UUIDs, one per line: 32 hex characters, a space, the name.
+bool loadBeaconLabels(ContactStore& store, const std::string& path);
+bool saveBeaconLabels(const ContactStore& store, const std::string& path);
+
 // Appends one CSV line: time, radio, address, type, match, signal. Starts a new
 // file (keeping one old one) when it passes about 1 MB.
 bool appendLog(const std::string& path, const Contact& c, time_t when, const char* event);

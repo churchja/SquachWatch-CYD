@@ -145,6 +145,17 @@ Key Keyboard::poll(int timeoutMs) {
                            ev.code == KEY_F || ev.code == KEY_X || ev.code == KEY_Z || ev.code == KEY_C ||
                            ev.code == KEY_SEMICOLON || ev.code == KEY_DOT || ev.code == KEY_COMMA || ev.code == KEY_SLASH;
         if (repeat && !arrow) continue;                        // only the arrows repeat when held
+        {
+            static const struct { int code; char ch; } KEYS[] = {
+                {KEY_A,'A'},{KEY_B,'B'},{KEY_C,'C'},{KEY_D,'D'},{KEY_E,'E'},{KEY_F,'F'},{KEY_G,'G'},{KEY_H,'H'},{KEY_I,'I'},{KEY_J,'J'},
+                {KEY_K,'K'},{KEY_L,'L'},{KEY_M,'M'},{KEY_N,'N'},{KEY_O,'O'},{KEY_P,'P'},{KEY_Q,'Q'},{KEY_R,'R'},{KEY_S,'S'},{KEY_T,'T'},
+                {KEY_U,'U'},{KEY_V,'V'},{KEY_W,'W'},{KEY_X,'X'},{KEY_Y,'Y'},{KEY_Z,'Z'},{KEY_1,'1'},{KEY_2,'2'},{KEY_3,'3'},{KEY_4,'4'},
+                {KEY_5,'5'},{KEY_6,'6'},{KEY_7,'7'},{KEY_8,'8'},{KEY_9,'9'},{KEY_0,'0'},{KEY_SPACE,' '},{KEY_MINUS,'-'},
+                {KEY_BACKSPACE,'\b'},{KEY_DELETE,'\b'},
+            };
+            lastChar_ = 0;
+            for (const auto& e : KEYS) if (e.code == ev.code) { lastChar_ = e.ch; break; }
+        }
         switch (ev.code) {
             case KEY_UP: return Key::UP;        case KEY_DOWN: return Key::DOWN;
             case KEY_LEFT: return Key::LEFT;    case KEY_RIGHT: return Key::RIGHT;
@@ -155,7 +166,7 @@ Key Keyboard::poll(int timeoutMs) {
             case KEY_F: return Key::UP;   case KEY_X: return Key::DOWN;
             case KEY_Z: return Key::LEFT; case KEY_C: return Key::RIGHT;
             case KEY_S: return Key::S; case KEY_L: return Key::L; case KEY_D: return Key::D; case KEY_B: return Key::B;
-            case KEY_H: return Key::H; case KEY_W: return Key::W; case KEY_I: return Key::I; case KEY_M: return Key::M;
+            case KEY_N: return Key::N; case KEY_H: return Key::H; case KEY_W: return Key::W; case KEY_I: return Key::I; case KEY_M: return Key::M;
             // the arrows are printed on these keys and reached with Fn; accept the bare keys too
             case KEY_SEMICOLON: return Key::UP; case KEY_DOT: return Key::DOWN;
             case KEY_COMMA: return Key::LEFT;   case KEY_SLASH: return Key::RIGHT;

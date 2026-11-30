@@ -14,7 +14,7 @@
 
 class App {
 public:
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, SPAM, CONFIRM_EXIT };
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, SPAM, NAME, CONFIRM_EXIT };
     // The list screen shows one of six lists; left and right step between them.
     enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, BEACONS, IGNORED };
 
@@ -32,7 +32,9 @@ public:
 
     void heard(const Observation& o, uint32_t nowMs);   // one observation from a radio or a recording
     void tick(uint32_t nowMs);                          // once a frame, before drawing
-    bool key(Key k, uint32_t nowMs);                    // returns false when the owner has chosen to leave
+    // `typed` is the character on the key, for the one screen that takes typing (see Keyboard::lastChar).
+    bool key(Key k, uint32_t nowMs, char typed = 0);
+    //                  // returns false when the owner has chosen to leave
     void draw(Canvas& c);
 
     Screen screen() const { return screen_; }
@@ -44,7 +46,7 @@ public:
 private:
     const Contact* opened() const { return haveOpened_ ? store_.find(openedRadio_, openedMac_) : nullptr; }
     void open(const Contact& k, Screen back, uint32_t untilMs);
-    bool press(Key k, uint32_t nowMs);                  // what the key does; key() adds the sound
+    bool press(Key k, uint32_t nowMs, char typed);                  // what the key does; key() adds the sound
     std::vector<const Contact*> rows() const;           // what the showing list holds, in order
     void showList(List l);
     std::vector<const Contact*> cardRows() const;       // the devices the open card can step through
@@ -61,6 +63,7 @@ private:
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0, typeRow_ = 0;
+    std::string nameBuf_;                               // the name being typed for a beacon's owner
     uint32_t quietUntil_ = 0; int quietChoice_ = 0;    // QUIET FOR: every alert held off until this time
     uint32_t nextTick_ = 0;                             // hunt screen: when the next Geiger tick is due
     void sfx(Sfx s) { if (cfg_.sound && hooks_.sound) hooks_.sound(s); }

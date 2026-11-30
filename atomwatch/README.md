@@ -222,6 +222,11 @@ shows the first four characters of the UUID, then site/unit. A beacon's card
 shows its site and unit, how many others in range share its UUID, and a rough
 distance; the info page (`M`) has the full UUID. The log file records all three.
 
+**Naming an owner.** On a beacon's card press `N`, type a name of up to 12
+characters and press Enter. Every beacon with that UUID then shows the name, in
+the lists, on its card and in the log, now and on later visits. Enter with the
+box empty removes the name. Names are kept in `~/.config/atomwatch/beacons.txt`.
+
 The distance comes from the signal strength the beacon says it has at one metre.
 Shelving, walls and people throw it off by a factor of two or more, so read it
 as near, mid or far. Site and unit are the common convention, not a rule: an
