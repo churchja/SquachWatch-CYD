@@ -24,6 +24,8 @@
 #include "replay.h"
 #include "ring.h"
 #include <sys/socket.h>
+#include <sys/un.h>
+#include <cstddef>
 #include <thread>
 #include "sound.h"
 #include <dirent.h>
@@ -135,6 +137,21 @@ static int batteryPercent(std::string* why = nullptr) {
 static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
     Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; Sound sound; Ring::Ringer ringer; std::string err;
+    // Only one copy may drive the screen. Two at once (one from the launcher, one from a terminal)
+    // take turns painting over each other and the display flickers between their screens. The lock
+    // is a named socket that exists for as long as this process does, whoever started it.
+    if (live) {
+        const int lock = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+        sockaddr_un name{}; name.sun_family = AF_UNIX;
+        static const char NAME[] = "\0atomwatch-screen";          // the leading zero keeps it out of the file system
+        std::memcpy(name.sun_path, NAME, sizeof NAME - 1);
+        if (lock >= 0 && bind(lock, (sockaddr*)&name, (socklen_t)(offsetof(sockaddr_un, sun_path) + sizeof NAME - 1)) != 0) {
+            std::fprintf(stderr, "atomwatch: another copy is already running and has the screen.\n"
+                                 "atomwatch: exit that one first (ESC then OK on the device), or stop it with: sudo pkill atomwatch\n");
+            return 3;
+        }
+        // deliberately never closed: it is released when the process ends
+    }
     if (!fb.open(fbPath, geometry, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
     std::fprintf(stderr, "atomwatch: screen %s: %s\n", fbPath.c_str(), fb.describe().c_str());
     std::fprintf(stderr, "atomwatch: backlight: %s\n", backlightOn().c_str());
