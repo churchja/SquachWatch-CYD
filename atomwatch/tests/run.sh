@@ -27,6 +27,15 @@ if diff -u tests/expected_selftest.txt tests/out/selftest.txt; then echo "PASS h
 $bin iwparse tests/iw_sample.txt > tests/out/iwparse.txt
 if diff -u tests/expected_iwparse.txt tests/out/iwparse.txt; then echo "PASS wifi listing"; else echo "FAIL wifi listing"; fail=1; fi
 
+# The sounds: each must come out as a WAV file of the right kind with something in it.
+: > tests/out/sound.txt
+for s in click clack tick alert danger; do
+    $bin sound $s tests/out/$s.wav >> tests/out/sound.txt
+    hdr=$(od -An -tx1 -j20 -N8 tests/out/$s.wav | tr -d ' \n')      # PCM, 1 channel, 22050 Hz
+    if [ "$hdr" = "0100010022560000" ]; then echo "PASS wav $s"; else echo "FAIL wav $s"; fail=1; fi
+done
+if diff -u tests/expected_sound.txt tests/out/sound.txt; then echo "PASS sounds"; else echo "FAIL sounds"; fail=1; fi
+
 # The screen flow, walked by a script: every screen, every way in and out.
 $bin flowtest --replay $fx > tests/out/flow.txt || true
 if diff -u tests/expected_flow.txt tests/out/flow.txt; then echo "PASS screen flow"; else echo "FAIL screen flow"; fail=1; fi

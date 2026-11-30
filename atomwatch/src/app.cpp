@@ -55,6 +55,7 @@ void App::open(const Contact& k, Screen back, uint32_t untilMs) {
 std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
     return {
         {"ALERTS", cfg_.alerts ? "ON" : "OFF"},
+        {"SOUND", cfg_.sound ? "ON" : "OFF"},
         {"ALERT TIME", cfg_.alertSeconds == 0 ? "UNTIL KEY" : std::to_string(cfg_.alertSeconds) + " S"},
         {"TRACKERS", cfg_.trackerAlerts ? "ALERT" : "LOG ONLY"},
         {"WI-FI SCAN", cfg_.wifiSeconds == 0 ? "OFF" : std::to_string(cfg_.wifiSeconds) + " S"},
@@ -78,6 +79,7 @@ void App::heard(const Observation& o, uint32_t nowMs) {
     if (screen_ == Screen::ALERT) { if (alertUntil_ == 0 || nowMs < alertUntil_) return; }
     else if (screen_ != Screen::HOME && screen_ != Screen::LOG) return;
     open(*k, screen_ == Screen::ALERT ? back_ : screen_, alertEnd(nowMs));
+    sfx(severityOf(k->type) == Severity::ATTACK ? Sfx::DANGER : Sfx::ALERT);
 }
 
 void App::tick(uint32_t nowMs) {
@@ -101,6 +103,11 @@ void App::tick(uint32_t nowMs) {
             huntSnap_ = huntEma_; huntSnapAt_ = nowMs;
         }
         ui.huntDbm = (int)(huntEma_ - 0.5);
+        // Geiger ticks that quicken as the signal strengthens: about one a second far away, five a second close.
+        if (nowMs >= nextTick_) {
+            double near = (huntEma_ + 95.0) / 55.0; near = near < 0 ? 0 : near > 1 ? 1 : near;      // -95 dBm = 0, -40 dBm = 1
+            sfx(Sfx::TICK); nextTick_ = nowMs + (uint32_t)(1200 - 1000 * near);
+        }
     }
     const auto r = rows();
     const int rows = (int)r.size();
@@ -113,8 +120,21 @@ void App::tick(uint32_t nowMs) {
     if (ui.logTop > 0 && ui.logTop + 6 > rows) ui.logTop = rows > 6 ? rows - 6 : 0;
 }
 
+// Every key press gets a sound: a clack when the screen changes, a click when something on it moves.
 bool App::key(Key k, uint32_t nowMs) {
     if (k == Key::NONE) return true;
+    const Screen was = screen_; const int row = ui.selected, srow = setRow_; const bool hadOpen = haveOpened_;
+    uint8_t mac[6]; std::memcpy(mac, openedMac_, 6);
+    const bool stay = press(k, nowMs);
+    if (screen_ == Screen::HUNT && was != Screen::HUNT) nextTick_ = nowMs;
+    if (screen_ != was) { if (was != Screen::BOOT) sfx(Sfx::CLACK); }
+    else if (row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
+             || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
+             || (was == Screen::ALERT && (k == Key::W || k == Key::I))) sfx(Sfx::CLICK);
+    return stay;
+}
+
+bool App::press(Key k, uint32_t nowMs) {
     const auto r = rows();
     const int rows = (int)r.size();
     switch (screen_) {
@@ -122,8 +142,13 @@ bool App::key(Key k, uint32_t nowMs) {
         screen_ = Screen::HOME;
         if (pending_) {                                 // show what turned up while it was waiting
             pending_ = false;
-            if (const Contact* p = store_.find(pendingRadio_, pendingMac_)) if (!p->ignored) open(*p, Screen::HOME, alertEnd(nowMs));
+            if (const Contact* p = store_.find(pendingRadio_, pendingMac_)) if (!p->ignored) {
+                open(*p, Screen::HOME, alertEnd(nowMs));
+                sfx(severityOf(p->type) == Severity::ATTACK ? Sfx::DANGER : Sfx::ALERT);
+                return true;
+            }
         }
+        sfx(Sfx::CLACK);
         return true;
 
     case Screen::HOME:
@@ -200,11 +225,12 @@ bool App::key(Key k, uint32_t nowMs) {
         else if (k == Key::DOWN) { if (setRow_ + 1 < n) setRow_++; }
         else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
             if (setRow_ == 0) cfg_.alerts = !cfg_.alerts;
-            else if (setRow_ == 1) cfg_.alertSeconds = cfg_.alertSeconds == 6 ? 15 : cfg_.alertSeconds == 15 ? 0 : 6;
-            else if (setRow_ == 2) cfg_.trackerAlerts = !cfg_.trackerAlerts;
-            else if (setRow_ == 3) { cfg_.wifiSeconds = cfg_.wifiSeconds == 15 ? 60 : cfg_.wifiSeconds == 60 ? 0 : 15; if (hooks_.wifiPeriod) hooks_.wifiPeriod(cfg_.wifiSeconds); }
-            else if (setRow_ == 4 && k == Key::OK) { store_.clearIgnored(); if (hooks_.saveLists) hooks_.saveLists(); }
-            else if (setRow_ == 5 && k == Key::OK) { store_.clearWatched(); if (hooks_.saveLists) hooks_.saveLists(); }
+            else if (setRow_ == 1) cfg_.sound = !cfg_.sound;
+            else if (setRow_ == 2) cfg_.alertSeconds = cfg_.alertSeconds == 6 ? 15 : cfg_.alertSeconds == 15 ? 0 : 6;
+            else if (setRow_ == 3) cfg_.trackerAlerts = !cfg_.trackerAlerts;
+            else if (setRow_ == 4) { cfg_.wifiSeconds = cfg_.wifiSeconds == 15 ? 60 : cfg_.wifiSeconds == 60 ? 0 : 15; if (hooks_.wifiPeriod) hooks_.wifiPeriod(cfg_.wifiSeconds); }
+            else if (setRow_ == 5 && k == Key::OK) { store_.clearIgnored(); if (hooks_.saveLists) hooks_.saveLists(); }
+            else if (setRow_ == 6 && k == Key::OK) { store_.clearWatched(); if (hooks_.saveLists) hooks_.saveLists(); }
             if (hooks_.saveSettings) hooks_.saveSettings();
         }
         else if (k == Key::BACK || k == Key::S) screen_ = Screen::HOME;

@@ -20,6 +20,8 @@
 #include "lists.h"
 #include "model.h"
 #include "replay.h"
+#include "sound.h"
+#include <dirent.h>
 #include "ui.h"
 #include "wifi.h"
 #include "signatures.h"
@@ -31,6 +33,8 @@ static int usage() {
         "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
         "       atomwatch scan [--seconds N]\n"
         "       atomwatch selftest\n"
+        "       atomwatch battery                 say what the battery reading comes from\n"
+        "       atomwatch sound click|clack|tick|alert|danger [FILE.wav]   play a sound, or write it to a file\n"
         "       atomwatch iwparse FILE\n"
         "       atomwatch marks | forget          list, or clear, the saved ignore and watch lists\n");
     return 2;
@@ -43,19 +47,52 @@ static uint32_t monoMs() {
     timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint32_t)(t.tv_sec * 1000ull + t.tv_nsec / 1000000);
 }
-static int batteryPercent() {                 // best effort: the fuel gauge, if the kernel exposes one
-    for (const char* p : {"/sys/class/power_supply/bq27220-0/capacity", "/sys/class/power_supply/battery/capacity",
-                          "/sys/class/power_supply/BAT0/capacity"}) {
-        if (FILE* f = std::fopen(p, "r")) { int v = -1; const int n = std::fscanf(f, "%d", &v); std::fclose(f); if (n == 1) return v; }
+static bool readLine(const std::string& path, std::string& out) {
+    FILE* f = std::fopen(path.c_str(), "r");
+    if (!f) return false;
+    char buf[64] = {0}; const bool ok = std::fgets(buf, sizeof buf, f) != nullptr; std::fclose(f);
+    out = buf; while (!out.empty() && (out.back() == '\n' || out.back() == ' ')) out.pop_back();
+    return ok;
+}
+// The battery, as a percentage, from whatever the kernel exposes under /sys/class/power_supply.
+// A supply that reports a charge level is used as is. One that reports only a voltage is
+// estimated from it (single lithium cell: 3.30 V empty, 4.15 V full). -1 if there is neither.
+// `why`, if given, receives a line saying what was found, for `atomwatch battery`.
+static int batteryPercent(std::string* why = nullptr) {
+    const std::string root = "/sys/class/power_supply";
+    int fromVolts = -1; std::string seen;
+    if (DIR* d = opendir(root.c_str())) {
+        while (dirent* e = readdir(d)) {
+            if (e->d_name[0] == '.') continue;
+            const std::string dir = root + "/" + e->d_name; std::string type, v;
+            readLine(dir + "/type", type);
+            seen += std::string(seen.empty() ? "" : ", ") + e->d_name + " (" + (type.empty() ? "?" : type) + ")";
+            if (type == "Mains" || type == "USB") continue;
+            if (readLine(dir + "/capacity", v) && !v.empty()) {
+                closedir(d);
+                if (why) *why = std::string(e->d_name) + " reports " + v + "%";
+                return std::atoi(v.c_str());
+            }
+            if (fromVolts < 0 && readLine(dir + "/voltage_now", v) && !v.empty()) {
+                const double volts = std::atof(v.c_str()) / 1e6;
+                if (volts > 2.5 && volts < 4.6) {
+                    double p = (volts - 3.30) / (4.15 - 3.30) * 100.0; p = p < 0 ? 0 : p > 100 ? 100 : p;
+                    fromVolts = (int)(p + 0.5);
+                    if (why) { char b[96]; std::snprintf(b, sizeof b, "%s reports %.2f V, estimated %d%%", e->d_name, volts, fromVolts); *why = b; }
+                }
+            }
+        }
+        closedir(d);
     }
-    return -1;
+    if (fromVolts < 0 && why) *why = seen.empty() ? "no power supplies under " + root : "nothing usable among: " + seen;
+    return fromVolts;
 }
 
 // The on-device loop. With a replay, observations arrive in real time so the counts
 // climb as you watch. With live = true they come from the Bluetooth scanner.
 static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
-    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; std::string err;
+    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; Sound sound; std::string err;
     if (!fb.open(fbPath, geometry, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
     std::fprintf(stderr, "atomwatch: screen %s: %s\n", fbPath.c_str(), fb.describe().c_str());
     std::fprintf(stderr, "atomwatch: backlight: %s\n", backlightOn().c_str());
@@ -89,6 +126,8 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
             loadSettings(cfg, settingsPath);
+            if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on\n");
+            else std::fprintf(stderr, "atomwatch: no sound (%s)\n", err.c_str());
             wifi.setPeriod(cfg.wifiSeconds);
             std::fprintf(stderr, "atomwatch: %u ignored, %u watched; saving to %s\n",
                          (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size(), dir.c_str());
@@ -99,6 +138,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     hooks.saveSettings = [&] { if (!settingsPath.empty() && !saveSettings(cfg, settingsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", settingsPath.c_str()); };
     hooks.wifiPeriod = [&](int seconds) { wifi.setPeriod(seconds); };
     hooks.flagged = [&](const Contact& k, Heard h) { if (!logPath.empty()) appendLog(logPath, k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back"); };
+    hooks.sound = [&](Sfx s) { sound.play(s); };
     App app(store, cfg, hooks);
     app.ui.status = radios;
     if (live) app.ui.battery = -1;                   // unknown until the fuel gauge answers; never show a made-up figure
@@ -166,7 +206,9 @@ static int runScan(int seconds) {
 // Drive the screen flow from a script and print where each step lands. No radios, display or clock.
 static int flowTest(const std::vector<Observation>& obs) {
     ContactStore store; Settings cfg; int saves = 0;
+    int sounds[(int)Sfx::COUNT] = {0};
     App::Hooks hooks; hooks.saveLists = [&] { saves++; }; hooks.saveSettings = [&] { saves++; };
+    hooks.sound = [&](Sfx s) { sounds[(int)s]++; };
     App app(store, cfg, hooks);
     uint32_t now = 0; bool running = true;
     auto show = [&](const char* did) {
@@ -213,7 +255,7 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("right (flagged)", Key::RIGHT);
     press("ESC", Key::BACK);
     press("S (settings)", Key::S);
-    press("down", Key::DOWN); press("OK (change)", Key::OK);
+    press("down", Key::DOWN); press("down", Key::DOWN); press("OK (change alert time)", Key::OK);
     hearAll(); show("a device heard while in settings");         // must not be interrupted
     press("ESC", Key::BACK);
     press("ESC (home)", Key::BACK);                              // asks first
@@ -229,6 +271,9 @@ static int flowTest(const std::vector<Observation>& obs) {
         a2.key(Key::OK, 4); a2.tick(4);
         std::printf("nothing flagged: OK on the row -> %s\n", App::name(a2.screen()));
     }
+    std::printf("sounds:");
+    for (int i = 0; i < (int)Sfx::COUNT; i++) std::printf(" %s=%d", sfxName((Sfx)i), sounds[i]);
+    std::printf("\n");
     std::printf("saves=%d alert_seconds=%d ignored=%u watched=%u\n", saves, cfg.alertSeconds, (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size());
     return running ? 1 : 0;
 }
@@ -280,6 +325,7 @@ int main(int argc, char** argv) {
     bool live = false;
     int i = 2;
     if (cmd == "render") { if (argc < 3) return usage(); screen = argv[2]; i = 3; }
+    if (cmd == "sound") i = argc;                       // its arguments are not options
     if (cmd == "iwparse") i = 3;                       // its file name is not an option
     for (; i < argc; i++) {
         const std::string a = argv[i];
@@ -296,6 +342,19 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "selftest") return selfTest();
+    if (cmd == "battery") { std::string why; const int b = batteryPercent(&why); std::printf("battery: %s\n", why.c_str()); return b >= 0 ? 0 : 1; }
+    if (cmd == "sound") {                               // sound NAME: play it;  sound NAME FILE.wav: write it
+        if (argc < 3) return usage();
+        for (int i = 0; i < (int)Sfx::COUNT; i++) if (argv[2] == std::string(sfxName((Sfx)i))) {
+            if (argc >= 4) { const auto pcm = synth((Sfx)i); if (!writeWav(argv[3], pcm)) return 1;
+                             int loud = 0; for (int16_t x : pcm) if (x > 8000 || x < -8000) loud++;
+                             std::printf("%s %u samples %s\n", argv[2], (unsigned)pcm.size(), loud > 20 ? "audible" : "SILENT"); return 0; }
+            Sound snd; std::string e;
+            if (!snd.open(dataDir(), e)) { std::fprintf(stderr, "atomwatch: no sound (%s)\n", e.c_str()); return 1; }
+            snd.play((Sfx)i); usleep(1800000); return 0;
+        }
+        return usage();
+    }
     if (cmd == "marks" || cmd == "forget") {       // show, or clear, the saved ignore and watch lists
         const std::string dir = dataDir();
         if (dir.empty()) { std::fprintf(stderr, "atomwatch: no home directory\n"); return 1; }

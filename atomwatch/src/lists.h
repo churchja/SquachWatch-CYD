@@ -22,6 +22,7 @@ struct Settings {
     bool alerts = true;          // false: nothing takes over the screen; contacts still go to the log
     int  alertSeconds = 6;       // how long an alert card stays; 0 = until a key is pressed
     bool trackerAlerts = true;   // false: tracker tags are logged but do not alert
+    bool sound = true;           // clicks, the alert rattle and the hunt ticks
     int  wifiSeconds = 15;       // time between Wi-Fi scans; 0 = Wi-Fi scanning off
 };
 bool loadSettings(Settings& s, const std::string& path);

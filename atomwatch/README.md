@@ -51,6 +51,7 @@ script and prints where each key press lands; it is part of `make test`.
 | Setting | Choices | Does |
 | --- | --- | --- |
 | ALERTS | ON, OFF | Off: nothing takes over the screen; contacts still go to the log |
+| SOUND | ON, OFF | Off: no clicks, alert sounds or hunt ticks |
 | ALERT TIME | 6 S, 15 S, UNTIL KEY | How long an alert card stays up |
 | TRACKERS | ALERT, LOG ONLY | Log only: tracker tags are recorded but do not alert |
 | WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans. Longer or off spares an SSH session the stutter |
@@ -160,3 +161,27 @@ advertisement and Remote ID formats; none of it was captured from a real device.
 
 GPL-3.0, the same as SquachWatch-CYD, by skizzophrenic and contributors, whose
 detection research this builds on. See `../LICENSE`.
+
+## Sound
+
+Every sound is synthesized inside the app (`src/sound.cpp`): no recordings, and
+nothing taken from any game. They are written as small WAV files to
+`~/.config/atomwatch/sounds/` at start and played with `aplay`.
+
+| Sound | When |
+|---|---|
+| click | The highlight moves, a setting changes, a card steps to the next device |
+| clack | The screen changes |
+| alert | Something new is flagged: Geiger-style ticks gathering into a rattle, then a rising two-tone chirp |
+| danger | An attack is flagged: a dense rattle under three low buzzes |
+| tick | On the hunt screen, about once a second when the device is far, quickening to five a second as you close in |
+
+`atomwatch sound alert` plays one by hand. If nothing is heard, `aplay -l`
+shows whether the system has a sound card at all.
+
+## Battery
+
+The percentage in the top bar comes from whatever the kernel lists under
+`/sys/class/power_supply`. A charge level is used as is; a bare voltage is
+turned into an estimate (3.30 V empty, 4.15 V full). `atomwatch battery` says
+which it found. With neither, the top bar shows no figure rather than a guess.

@@ -42,7 +42,8 @@ press right (flagged)              -> LOG FLAGGED      flagged=8 row=0
 press ESC                          -> HOME             flagged=8 row=0
 press S (settings)                 -> SETTINGS         flagged=8 row=0
 press down                         -> SETTINGS         flagged=8 row=0
-press OK (change)                  -> SETTINGS         flagged=8 row=0
+press down                         -> SETTINGS         flagged=8 row=0
+press OK (change alert time)       -> SETTINGS         flagged=8 row=0
 a device heard while in settings   -> SETTINGS         flagged=8 row=0
 press ESC                          -> HOME             flagged=8 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
@@ -51,4 +52,5 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
 press OK                           -> (left the app)   flagged=8 row=0
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
+sounds: click=18 clack=21 tick=2 alert=1 danger=0
 saves=5 alert_seconds=15 ignored=0 watched=0

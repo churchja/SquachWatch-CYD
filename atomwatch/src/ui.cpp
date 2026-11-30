@@ -239,8 +239,8 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
 void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected) {
     c.clear(BG);
     header(c, "SETTINGS", "");
-    const int rowH = 20, y0 = 28;
-    for (int i = 0; i < (int)rows.size() && i < 6; i++) {
+    const int rowH = 18, y0 = 27;
+    for (int i = 0; i < (int)rows.size() && i < 7; i++) {
         const int y = y0 + i * rowH;
         Rgb fg = GREEN, val = AMBER;
         if (i == selected) { c.fillRect(0, y - 2, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }

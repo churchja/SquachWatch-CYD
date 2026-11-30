@@ -9,6 +9,7 @@
 #include "device.h"
 #include "lists.h"
 #include "model.h"
+#include "sound.h"
 #include "ui.h"
 
 class App {
@@ -23,6 +24,7 @@ public:
         std::function<void()> saveSettings;                    // a setting changed
         std::function<void(int)> wifiPeriod;                   // the Wi-Fi scan interval changed
         std::function<void(const Contact&, Heard)> flagged;    // something for the log file
+        std::function<void(Sfx)> sound;                        // make a noise
     };
 
     App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) {}
@@ -41,6 +43,7 @@ public:
 private:
     const Contact* opened() const { return haveOpened_ ? store_.find(openedRadio_, openedMac_) : nullptr; }
     void open(const Contact& k, Screen back, uint32_t untilMs);
+    bool press(Key k, uint32_t nowMs);                  // what the key does; key() adds the sound
     std::vector<const Contact*> rows() const;           // what the showing list holds, in order
     void showList(List l);
     std::vector<const Contact*> cardRows() const;       // the devices the open card can step through
@@ -55,6 +58,8 @@ private:
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0;
+    uint32_t nextTick_ = 0;                             // hunt screen: when the next Geiger tick is due
+    void sfx(Sfx s) { if (cfg_.sound && hooks_.sound) hooks_.sound(s); }
     List list_ = List::FLAGGED;
     bool haveSel_ = false; uint8_t selMac_[6] = {0}; Radio selRadio_ = Radio::BLE;   // the highlighted device, so it stays put as the list reorders
 };
