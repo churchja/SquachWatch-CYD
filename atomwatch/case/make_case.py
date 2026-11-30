@@ -395,6 +395,14 @@ def main():
     write_bambu_3mf(os.path.join(HERE, "atomwatch_inserts.3mf"), "ATOMWATCH bee and atom inserts", pair,
                     "The bee and the atom on one plate. Print flat as placed, no supports. "
                     "Slot 2 yellow PLA, 3 black matte PLA, 4 white PLA.")
+    # Everything for the lid on one plate: the lid, with the bee and the atom in front of it.
+    dy = l.bounds[0][1] - 8.0 - max(bb.bounds[1][1], ab.bounds[1][1])
+    all_parts = [("Lid (blue PLA)", l, 1)]
+    for n, m, sl in pair:
+        m2 = m.copy(); m2.apply_translation((0, dy, 0)); all_parts.append((n, m2, sl))
+    write_bambu_3mf(os.path.join(HERE, "atomwatch_lid_bee_atom.3mf"), "ATOMWATCH lid, bee and atom", all_parts,
+                    "The lid with the bee and atom inserts on one plate. Print as placed, no supports. "
+                    "Slot 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA.")
     blank = cyl_z(0.0, 0.0, EMBLEM_R, 0.0, RECESS_DEPTH)
     write_bambu_3mf(os.path.join(HERE, "atomwatch_emblem_blank.3mf"), "ATOMWATCH emblem blank",
                     [("Emblem blank (39.6 x 1.0 mm)", blank, 1)],
