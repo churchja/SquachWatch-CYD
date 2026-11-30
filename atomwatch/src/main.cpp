@@ -183,13 +183,14 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     ContactStore store; Settings cfg; Canvas c;
 
     // Kept between runs, live mode only: settings, the ignore and watch lists, and a log of flagged contacts.
-    std::string marksPath, logPath, settingsPath, labelsPath, patternsPath;
+    std::string marksPath, logPath, settingsPath, labelsPath, patternsPath, ringLogPath;
     if (live) {
         const std::string dir = dataDir();
         if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists, settings and log are off\n");
         else {
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
+            ringLogPath = dir + "/ring.log";
             labelsPath = dir + "/beacons.txt"; loadBeaconLabels(store, labelsPath);
             patternsPath = dir + "/myalerts.txt"; loadPatterns(store, patternsPath);
             loadSettings(cfg, settingsPath);
@@ -218,11 +219,22 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             if (std::system(cmd) == 0) return true;
         return false;
     };
+    // Every step of a ring goes to the terminal and to ring.log, so an attempt made from the
+    // launcher, where there is no terminal, can still be read afterwards.
+    auto ringNote = [&](const std::string& text) {
+        std::fprintf(stderr, "atomwatch: ring: %s\n", text.c_str());
+        if (ringLogPath.empty()) return;
+        if (FILE* f = std::fopen(ringLogPath.c_str(), "a")) {
+            char when[32]; const time_t now = time(nullptr); tm lt; localtime_r(&now, &lt);
+            std::strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &lt);
+            std::fprintf(f, "%s  %s\n", when, text.c_str()); std::fclose(f);
+        }
+    };
     // RING: the scan stops while the connection is made, and starts again when it is over.
     hooks.ring = [&](const Contact& k) {
         if (!live || k.radio != Radio::BLE || ringer.busy()) return false;
-        std::fprintf(stderr, "atomwatch: ring: calling %s (%s address, advert says it %s connections, heard %u times)\n", macStr(k.mac).c_str(),
-                     k.randomAddr ? "random" : "public", k.connectable ? "takes" : "does NOT take", (unsigned)k.seen);
+        ringNote("calling " + macStr(k.mac) + " (" + detectionTypeName(k.type) + ", " + (k.randomAddr ? "random" : "public") + " address, advert says it " +
+                 (k.connectable ? "takes" : "does NOT take") + " connections, heard " + std::to_string(k.seen) + " times, " + std::to_string((int)k.rssi) + " dBm)");
         ble.pause();
         if (!ringer.start(k.mac, k.randomAddr)) { ble.resume(); return false; }
         return true;
@@ -248,7 +260,9 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         }
         if (const Ring::Result rr = ringer.poll(); rr != Ring::Result::NONE) {
             ble.resume();
-            std::fprintf(stderr, "atomwatch: ring: %s\n%s", Ring::title(rr), ringer.log().c_str());
+            std::string steps = ringer.log();
+            for (char& ch : steps) if (ch == '\n') ch = ';';
+            ringNote(std::string("result: ") + Ring::title(rr) + ".  steps: " + steps);
             app.ringEnded(Ring::title(rr), now);
             if (rr == Ring::Result::RANG) sound.play(Sfx::CLACK);
         }

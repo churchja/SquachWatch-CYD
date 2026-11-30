@@ -311,8 +311,8 @@ UUIDs and command bytes are the ones AirGuard documents, and the order is
 upstream's. No pairing is involved and nothing on the tag is changed.
 
 Other Bluetooth devices are not heard while a ring is under way, at most about
-twelve seconds. `atomwatch run --live` prints each step of a ring to the
-terminal, which is the place to look if one does not behave.
+twelve seconds. Each attempt is written to `~/.config/atomwatch/ring.log`,
+which is the place to look if one does not behave.
 
 ## Staying awake
 
