@@ -89,9 +89,10 @@ push-out hole underneath. A dab of glue holds them.
 The tray's left and right walls, front corners included, stop 0.2 mm above the
 device's top face, so the case does not get in the way of the keys along the
 edges. From 44 mm back they ramp up to full height: the rear wall and the two
-rear corners still stand 2 mm above the device and hold it in. The front wall
-between the corners is also still full height, for the latches.
+rear corners still stand 2 mm above the device and hold it in. The front wall is
+lowered the same way, except for the two latches and a 3 mm pad inboard of each:
+those pads and the rear rim are what the closed lid rests on.
 
-With the lid closed this leaves a slot 1.8 mm tall along each side, between the
-lowered wall and the lid. Filling it would mean rails hanging under the lid,
+With the lid closed this leaves a slot 1.8 mm tall along each side and across
+the front, between the lowered walls and the lid. Filling it would mean rails hanging under the lid,
 and the lid could then no longer print flat without supports.
