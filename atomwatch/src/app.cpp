@@ -115,7 +115,7 @@ std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
     return {
         {"ALERTS", cfg_.alerts ? "ON" : "OFF"},
         {"SOUND", cfg_.sound ? "ON" : "OFF"},
-        {"SCREEN", cfg_.amber ? "AMBER" : "GREEN"},
+        {"SCREEN", cfg_.screenMode == 0 ? "GREEN+AMBER" : cfg_.screenMode == 1 ? "GREEN" : "AMBER"},
         {"QUIET FOR", ui.quietLeftMin > 0 ? std::to_string(ui.quietLeftMin) + " MIN" : "OFF"},
         {"ALERT FILTER", cfg_.alertFilter == 0 ? "ALL" : cfg_.alertFilter == 1 ? "LIKELY+" : "SURE ONLY"},
         {"TYPES", off == 0 ? "ALL ON  >" : std::to_string(off) + " OFF  >"},
@@ -425,7 +425,7 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
             if (row == "ALERTS") cfg_.alerts = !cfg_.alerts;
             else if (row == "SOUND") cfg_.sound = !cfg_.sound;
-            else if (row == "SCREEN") { cfg_.amber = !cfg_.amber; settingsLoaded(); }
+            else if (row == "SCREEN") cfg_.screenMode = (cfg_.screenMode + 1) % 3;
             else if (row == "QUIET FOR") {              // not saved: it ends by itself
                 quietChoice_ = (quietChoice_ + 1) % 4;
                 quietUntil_ = QUIET_MIN[quietChoice_] ? nowMs + (uint32_t)QUIET_MIN[quietChoice_] * 60000u : 0;
@@ -473,7 +473,22 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
     return true;
 }
 
+// Green for the instruments: the boot screen, the radar, the lists, the hunt meter, and the card
+// of an ordinary device. Amber for what asks for attention or a decision: an alert card, its info
+// page, the settings and their sub-lists, typing, and the exit question. Red is the canvas's own
+// business (attacks, spam floods).
+Pal::Hue App::hueFor(Screen s, bool flaggedCard, int screenMode) {
+    if (screenMode == 1) return Pal::Hue::GREEN_;
+    if (screenMode == 2) return Pal::Hue::AMBER;
+    switch (s) {
+        case Screen::BOOT: case Screen::HOME: case Screen::LOG: case Screen::HUNT: return Pal::Hue::GREEN_;
+        case Screen::ALERT: case Screen::INFO: return flaggedCard ? Pal::Hue::AMBER : Pal::Hue::GREEN_;
+        default: return Pal::Hue::AMBER;
+    }
+}
+
 void App::draw(Canvas& c) {
+    Pal::setHue(hueFor(screen_, opened() && opened()->type != DetectionType::UNKNOWN, cfg_.screenMode));
     switch (screen_) {
         case Screen::BOOT:  drawBoot(c, ui); break;
         case Screen::HOME:  drawHome(c, ui, store_); break;

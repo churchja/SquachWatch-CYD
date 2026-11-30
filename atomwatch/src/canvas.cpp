@@ -8,6 +8,7 @@
 // upstream emulator. It is a third-party typeface, not SquachWatch artwork.
 #define PROGMEM
 #include "../../sim/glcdfont_data.h"
+#include "font_data.h"
 
 Canvas::Canvas() : buf_(W * H * 3, 0) {}
 
@@ -53,14 +54,43 @@ void Canvas::ellipse(int cx, int cy, int rx, int ry, Rgb c) {
         px(cx + (int)std::lround(rx * std::cos(a)), cy + (int)std::lround(ry * std::sin(a)), c);
     }
 }
+// Text is Share Tech Mono, drawn ahead of time at each size (font_data.h) as coverage values
+// that are blended over whatever is already on the canvas, so the letters have smooth edges.
+// A character cell is 6*scale wide; capitals fill the first 8*scale rows and tails hang below.
+// A size with no drawn set falls back to the 5x7 bitmap font, enlarged.
 int Canvas::text(int x, int y, const std::string& s, Rgb c, int scale) {
+    const uint8_t* set = nullptr; int per = 0;
+    switch (scale) {
+        case 1: set = FontData::SCALE_1; per = FontData::BYTES_1; break;
+        case 2: set = FontData::SCALE_2; per = FontData::BYTES_2; break;
+        case 3: set = FontData::SCALE_3; per = FontData::BYTES_3; break;
+        case 6: set = FontData::SCALE_6; per = FontData::BYTES_6; break;
+    }
+    const int w = 6 * scale, h = FontData::ROWS_PER_UNIT * scale;
     for (unsigned char ch : s) {
-        for (int col = 0; col < 5; col++) {
-            const uint8_t bits = font[ch * 5 + col];
-            for (int row = 0; row < 8; row++)
-                if (bits & (1 << row)) fillRect(x + col * scale, y + row * scale, scale, scale, c);
+        if (!set) {
+            for (int col = 0; col < 5; col++) {
+                const uint8_t bits = font[ch * 5 + col];
+                for (int row = 0; row < 8; row++)
+                    if (bits & (1 << row)) fillRect(x + col * scale, y + row * scale, scale, scale, c);
+            }
+        } else {
+            if (ch < FontData::FIRST || ch > FontData::LAST) ch = '?';
+            const uint8_t* g = set + (size_t)(ch - FontData::FIRST) * per;
+            for (int j = 0; j < h; j++) {
+                if (y + j < 0 || y + j >= H) continue;
+                for (int i = 0; i < w; i++) {
+                    const int n = j * w + i;
+                    const int a = (g[n / 2] >> (n % 2 ? 0 : 4)) & 15;
+                    if (!a || x + i < 0 || x + i >= W) continue;
+                    uint8_t* p = &buf_[((y + j) * W + x + i) * 3];
+                    p[0] = (uint8_t)((p[0] * (15 - a) + c.r * a) / 15);
+                    p[1] = (uint8_t)((p[1] * (15 - a) + c.g * a) / 15);
+                    p[2] = (uint8_t)((p[2] * (15 - a) + c.b * a) / 15);
+                }
+            }
         }
-        x += 6 * scale;
+        x += w;
     }
     return x;
 }

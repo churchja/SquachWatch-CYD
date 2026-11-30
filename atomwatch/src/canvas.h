@@ -11,6 +11,8 @@ struct Rgb { uint8_t r, g, b; };
 // four strengths; the glow does the shading. Red appears only as a warning. Two hues are offered:
 // amber (the default) and green. The names GREEN and AMBER are historical: both are now the
 // screen's one hue at full strength, GREEN for ordinary text and AMBER where it marks emphasis.
+// Which hue a screen gets is the app's choice (see App::draw): by default the instrument screens
+// are green and the menus and alert cards amber.
 namespace Pal {
 inline Rgb BG     {0x0E, 0x09, 0x02};      // the hue taken almost to black
 inline Rgb PANEL  {0x24, 0x19, 0x08};      // a raised panel
