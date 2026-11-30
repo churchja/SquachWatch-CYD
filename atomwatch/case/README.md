@@ -15,6 +15,7 @@ yet, so treat the first print as a fit test.
 | `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
 | `atomwatch_case_lid.3mf` | Lid with the atom logo and winged emblem set flush into the top, an empty 40 mm x 1 mm emblem recess, and a bee-shaped pocket | 1 blue PLA, 2 yellow PLA, 3 black matte PLA |
 | `atomwatch_bee_insert.3mf` | The bee, 18 mm, printed on its own: drops into the lid pocket and stands up to 0.8 mm proud | 2 yellow PLA, 3 black matte PLA, 4 white PLA |
+| `atomwatch_lid_and_bee.3mf` | The lid and the bee insert together on one plate, for a single print | 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA |
 | `atomwatch_emblem_blank.3mf` | A plain 39.6 mm x 1.0 mm disc that sits flush in the recess: a base for any emblem | 1 blue PLA |
 | `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
 

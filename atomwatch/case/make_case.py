@@ -383,6 +383,19 @@ def main():
                      ("Outline and stripes (black matte PLA)", bk, ART_SLOT["black"]), ("Wings and eyes (white PLA)", bw, ART_SLOT["white"])],
                     "The bee, 18 mm long. A 1 mm black base drops into the pocket in the lid's front-left corner; the drawing "
                     "stands up to 0.8 mm above the lid. Print flat as placed, no supports. Slot 2 yellow, 3 black matte, 4 white.")
+    # Lid and bee insert together on one plate, the bee beside the lid's front edge.
+    shift = (0.0, l.bounds[0][1] - bb.bounds[1][1] - 8.0, 0.0)
+    both = [m.copy() for m in (bb, by, bk, bw)]
+    for m in both:
+        m.apply_translation(shift)
+    write_bambu_3mf(os.path.join(HERE, "atomwatch_lid_and_bee.3mf"), "ATOMWATCH lid and bee insert",
+                    [("Lid (blue PLA)", l, 1), ("Atom and emblem, yellow (PLA)", ay, ART_SLOT["yellow"]),
+                     ("Emblem, black (matte PLA)", ab, ART_SLOT["black"]),
+                     ("Bee base (black matte PLA)", both[0], ART_SLOT["black"]), ("Bee, yellow (PLA)", both[1], ART_SLOT["yellow"]),
+                     ("Bee outline and stripes (black matte PLA)", both[2], ART_SLOT["black"]),
+                     ("Bee wings and eyes (white PLA)", both[3], ART_SLOT["white"])],
+                    "The lid and the bee insert on one plate. Print as placed, no supports. "
+                    "Slot 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA.")
     blank = cyl_z(0.0, 0.0, EMBLEM_R, 0.0, RECESS_DEPTH)
     write_bambu_3mf(os.path.join(HERE, "atomwatch_emblem_blank.3mf"), "ATOMWATCH emblem blank",
                     [("Emblem blank (39.6 x 1.0 mm)", blank, 1)],
