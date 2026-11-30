@@ -21,6 +21,7 @@ public:
     // iface: "" to use the first wireless interface. Starts a background thread.
     bool open(const std::string& iface, int periodSeconds, std::string& err);
     void drain(uint32_t nowMs, std::vector<Observation>& out);   // results of scans finished since the last call
+    bool powerSaveOff() const { return powerSaveOff_; }   // true once Wi-Fi power saving has been switched off
     void setPeriod(int seconds) { period_ = seconds; }      // 0 pauses scanning
     void close();
     std::string iface() const { return iface_; }
@@ -36,4 +37,5 @@ private:
     std::atomic<bool> stop_{false};
     std::atomic<unsigned> scans_{0}, failures_{0};
     std::atomic<int> period_{15};
+    std::atomic<bool> powerSaveOff_{false};
 };

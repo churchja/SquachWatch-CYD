@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <unistd.h>
+#include <sys/wait.h>
+#include <fcntl.h>
 #include <string>
 #include <ctime>
 #include "app.h"
@@ -36,12 +38,42 @@ static int usage() {
         "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
         "       atomwatch scan [--seconds N]\n"
         "       atomwatch selftest\n"
+        "       atomwatch awake                   check that the system lets ATOMWATCH keep it awake\n"
         "       atomwatch battery                 say what the battery reading comes from\n"
         "       atomwatch sound click|clack|tick|alert|danger [FILE.wav]   play a sound, or write it to a file\n"
         "       atomwatch iwparse FILE\n"
         "       atomwatch marks | forget          list, or clear, the saved ignore and watch lists\n");
     return 2;
 }
+
+// Asks the system not to suspend or idle-sleep while the app is running, by holding a
+// `systemd-inhibit` lock in a helper that ends by itself when this process does.
+class KeepAwake {
+public:
+    // Empty on success, else why it could not be done.
+    std::string start() {
+        const char* tool = nullptr;
+        for (const char* p : {"/usr/bin/systemd-inhibit", "/bin/systemd-inhibit"}) if (access(p, X_OK) == 0) { tool = p; break; }
+        if (!tool) return "systemd-inhibit is not installed";
+        const std::string me = "--pid=" + std::to_string((long)getpid());
+        pid_ = fork();
+        if (pid_ < 0) return "could not start a helper";
+        if (pid_ == 0) {
+            const int nul = ::open("/dev/null", O_RDWR);
+            if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+            execl(tool, "systemd-inhibit", "--what=sleep:idle", "--who=ATOMWATCH", "--why=Scanning for devices", "--mode=block",
+                  "tail", me.c_str(), "-f", "/dev/null", (char*)nullptr);
+            _exit(127);
+        }
+        usleep(500000);                                 // a refusal shows up at once
+        int st;
+        if (waitpid(pid_, &st, WNOHANG) == pid_) { pid_ = -1; return "the system refused the request (exit " + std::to_string(WIFEXITED(st) ? WEXITSTATUS(st) : -1) + ")"; }
+        return "";
+    }
+    ~KeepAwake() { if (pid_ > 0) { kill(pid_, SIGTERM); waitpid(pid_, nullptr, 0); } }
+private:
+    pid_t pid_ = -1;
+};
 
 static volatile sig_atomic_t stopping = 0;
 static void onSignal(int) { stopping = 1; }
@@ -117,6 +149,12 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         radios = std::string("BLUETOOTH ") + (bt ? "ON" : "OFF") + "   WI-FI " + (wf ? "ON" : "OFF");
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
+    KeepAwake awake;
+    if (live) {
+        const std::string no = awake.start();
+        if (no.empty()) std::fprintf(stderr, "atomwatch: the system will not sleep while this runs\n");
+        else std::fprintf(stderr, "atomwatch: cannot keep the system awake: %s\n", no.c_str());
+    }
 
     ContactStore store; Settings cfg; Canvas c;
 
@@ -549,6 +587,12 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "selftest") return selfTest();
+    if (cmd == "awake") {                               // try the keep-awake request and say how it went
+        KeepAwake k; const std::string no = k.start();
+        if (no.empty()) std::printf("keep awake: granted. While ATOMWATCH runs the system will not suspend or idle-sleep.\n");
+        else std::printf("keep awake: NOT granted: %s\n", no.c_str());
+        return no.empty() ? 0 : 1;
+    }
     if (cmd == "battery") { std::string why; const int b = batteryPercent(&why); std::printf("battery: %s\n", why.c_str()); return b >= 0 ? 0 : 1; }
     if (cmd == "sound") {                               // sound NAME: play it;  sound NAME FILE.wav: write it
         if (argc < 3) return usage();

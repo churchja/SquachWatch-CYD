@@ -313,3 +313,15 @@ upstream's. No pairing is involved and nothing on the tag is changed.
 Other Bluetooth devices are not heard while a ring is under way, at most about
 twelve seconds. `atomwatch run --live` prints each step of a ring to the
 terminal, which is the place to look if one does not behave.
+
+## Staying awake
+
+While ATOMWATCH runs it asks the system not to suspend or idle-sleep, by holding
+a `systemd-inhibit` lock that is released the moment the app exits. It also
+switches Wi-Fi power saving off, so the device stays reachable over the network.
+`atomwatch awake` says whether the system granted the request. The screen
+backlight is the launcher's business and is not touched.
+
+If the device still dozes with ATOMWATCH open, something other than systemd is
+putting it to sleep, and `journalctl -b -1 | grep -iE "suspend|sleep"` after the
+next reboot will usually name it.

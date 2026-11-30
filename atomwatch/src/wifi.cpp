@@ -110,6 +110,9 @@ bool WifiScanner::open(const std::string& iface, int periodSeconds, std::string&
 
 void WifiScanner::loop() {
     const std::string cmd = iwPath() + " dev " + iface_ + " scan -u 2>/dev/null";
+    // Wi-Fi power saving lets the radio doze between beacons, which makes the device slow or deaf to the
+    // network (an SSH session, for one). Switch it off for as long as the system leaves it off.
+    powerSaveOff_ = std::system((iwPath() + " dev " + iface_ + " set power_save off 2>/dev/null").c_str()) == 0;
     while (!stop_) {
         if (period_ <= 0) { std::this_thread::sleep_for(std::chrono::milliseconds(200)); continue; }   // paused
         std::string text;
