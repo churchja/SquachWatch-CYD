@@ -139,13 +139,21 @@ Key Keyboard::poll(int timeoutMs) {
     if (::poll(&p, 1, timeoutMs) <= 0) return Key::NONE;
     input_event ev;
     while (read(fd_, &ev, sizeof ev) == (ssize_t)sizeof ev) {
-        if (ev.type != EV_KEY || ev.value != 1) continue;      // key presses only
+        if (ev.type != EV_KEY || ev.value == 0) continue;      // presses and held-key repeats, not releases
+        const bool repeat = ev.value == 2;
+        const bool arrow = ev.code == KEY_UP || ev.code == KEY_DOWN || ev.code == KEY_LEFT || ev.code == KEY_RIGHT ||
+                           ev.code == KEY_F || ev.code == KEY_X || ev.code == KEY_Z || ev.code == KEY_C ||
+                           ev.code == KEY_SEMICOLON || ev.code == KEY_DOT || ev.code == KEY_COMMA || ev.code == KEY_SLASH;
+        if (repeat && !arrow) continue;                        // only the arrows repeat when held
         switch (ev.code) {
             case KEY_UP: return Key::UP;        case KEY_DOWN: return Key::DOWN;
             case KEY_LEFT: return Key::LEFT;    case KEY_RIGHT: return Key::RIGHT;
             case KEY_ENTER: case KEY_KPENTER: case KEY_SPACE: return Key::OK;
             case KEY_ESC: case KEY_BACKSPACE: case KEY_DELETE: return Key::BACK;
             case KEY_Q: return Key::QUIT;
+            // The arrows are printed on F, Z, X and C (reached with Fn). The bare letters work as arrows too.
+            case KEY_F: return Key::UP;   case KEY_X: return Key::DOWN;
+            case KEY_Z: return Key::LEFT; case KEY_C: return Key::RIGHT;
             case KEY_S: return Key::S; case KEY_L: return Key::L; case KEY_D: return Key::D;
             case KEY_H: return Key::H; case KEY_W: return Key::W; case KEY_I: return Key::I; case KEY_M: return Key::M;
             // the arrows are printed on these keys and reached with Fn; accept the bare keys too

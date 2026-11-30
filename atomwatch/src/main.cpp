@@ -4,6 +4,7 @@
 //   atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
 //   atomwatch scan [--seconds N]          print what the Bluetooth scanner hears
 //   atomwatch selftest                    decode a built-in HCI packet
+//   atomwatch flowtest --replay FILE      walk the screen flow from a script and print each step
 //   atomwatch iwparse FILE                classify a saved `iw scan -u` listing
 #include <csignal>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <unistd.h>
 #include <string>
 #include <ctime>
+#include "app.h"
 #include "ble.h"
 #include "canvas.h"
 #include "device.h"
@@ -76,17 +78,13 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
 
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, CONFIRM_EXIT } screen = Screen::BOOT, back = Screen::HOME;
-    ContactStore store; UiCtx ui; Canvas c;
-    ui.status = radios;
-    if (live) ui.battery = -1;                       // unknown until the fuel gauge answers; never show a made-up figure
+    ContactStore store; Settings cfg; Canvas c;
 
-    // Kept between runs, live mode only: the ignore and watch lists and a log of flagged contacts.
+    // Kept between runs, live mode only: settings, the ignore and watch lists, and a log of flagged contacts.
     std::string marksPath, logPath, settingsPath;
-    Settings cfg; int setRow = 0;
     if (live) {
         const std::string dir = dataDir();
-        if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists and log are off\n");
+        if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists, settings and log are off\n");
         else {
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
@@ -96,145 +94,36 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
                          (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size(), dir.c_str());
         }
     }
-    auto saveLists = [&] { if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str()); };
-
-    auto saveCfg = [&] { if (!settingsPath.empty() && !saveSettings(cfg, settingsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", settingsPath.c_str()); };
-    auto isTracker = [](DetectionType t) { return t == DetectionType::AIRTAG || t == DetectionType::TILE ||
-                                                  t == DetectionType::SAMSUNG_TAG || t == DetectionType::GOOGLE_TAG; };
-    auto settingsRows = [&] {
-        std::vector<std::pair<std::string, std::string>> r;
-        r.push_back({"ALERTS", cfg.alerts ? "ON" : "OFF"});
-        r.push_back({"ALERT TIME", cfg.alertSeconds == 0 ? "UNTIL KEY" : std::to_string(cfg.alertSeconds) + " S"});
-        r.push_back({"TRACKERS", cfg.trackerAlerts ? "ALERT" : "LOG ONLY"});
-        r.push_back({"WI-FI SCAN", cfg.wifiSeconds == 0 ? "OFF" : std::to_string(cfg.wifiSeconds) + " S"});
-        r.push_back({"UNIGNORE ALL", std::to_string(store.ignoredMarks().size())});
-        r.push_back({"UNWATCH ALL", std::to_string(store.watchedMarks().size())});
-        return r;
-    };
-    bool pending = false; uint8_t pendingMac[6] = {0}; Radio pendingRadio = Radio::BLE;   // an alert held back during the boot screen
+    App::Hooks hooks;
+    hooks.saveLists = [&] { if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str()); };
+    hooks.saveSettings = [&] { if (!settingsPath.empty() && !saveSettings(cfg, settingsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", settingsPath.c_str()); };
+    hooks.wifiPeriod = [&](int seconds) { wifi.setPeriod(seconds); };
+    hooks.flagged = [&](const Contact& k, Heard h) { if (!logPath.empty()) appendLog(logPath, k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back"); };
+    App app(store, cfg, hooks);
+    app.ui.status = radios;
+    if (live) app.ui.battery = -1;                   // unknown until the fuel gauge answers; never show a made-up figure
+    if (live) { const time_t now = time(nullptr); tm lt; localtime_r(&now, &lt); app.ui.clockMin = lt.tm_hour * 60 + lt.tm_min; }
 
     size_t next = 0;
-    bool haveOpened = false; uint8_t openedMac[6] = {0}; Radio openedRadio = Radio::BLE;
-    auto opened = [&]() -> const Contact* { return haveOpened ? store.find(openedRadio, openedMac) : nullptr; };
-    uint32_t alertUntil = 0, noticeUntil = 0;
-    double huntEma = 0, huntSnap = 0; uint32_t huntHeard = 0, huntSnapAt = 0;
     const int frameMs = 200;
     const uint32_t t0 = monoMs();
-    if (live) { const time_t now = time(nullptr); tm lt; localtime_r(&now, &lt); ui.clockMin = lt.tm_hour * 60 + lt.tm_min; }
     std::vector<Observation> heard;
     for (int frame = 0; !stopping && (maxFrames <= 0 || frame < maxFrames); frame++) {
-        ui.nowMs = live ? monoMs() - t0 : (uint32_t)frame * frameMs;
+        const uint32_t now = live ? monoMs() - t0 : (uint32_t)frame * frameMs;
         heard.clear();
-        if (live) { ble.drain(ui.nowMs, heard); wifi.drain(ui.nowMs, heard); }
-        else while (next < obs.size() && obs[next].tMs <= ui.nowMs) heard.push_back(obs[next++]);
-        for (const Observation& o : heard) {
-            const Heard h = store.ingest(o);
-            if (h == Heard::NOTHING) continue;
-            if (!logPath.empty()) if (const Contact* k = store.find(o.radio, o.mac)) appendLog(logPath, *k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back");
-            const Contact* nk = store.find(o.radio, o.mac);
-            if (!cfg.alerts) continue;                                          // quiet: it is in the log
-            if (nk && isTracker(nk->type) && !cfg.trackerAlerts && h == Heard::NEW_FLAGGED) continue;
-            // The boot screen waits for a key. Hold the alert until you are past it.
-            if (screen == Screen::BOOT) { pending = true; std::memcpy(pendingMac, o.mac, 6); pendingRadio = o.radio; continue; }
-            if (screen != Screen::HOME && screen != Screen::LOG && screen != Screen::ALERT) continue;   // never pull you off a hunt, a card or settings
-            if (screen == Screen::ALERT && (alertUntil == 0 || ui.nowMs < alertUntil)) continue;   // one alert at a time
-            // a new flagged contact, or a watched one coming back: take over the screen for a while
-            if (screen != Screen::ALERT) back = screen;
-            std::memcpy(openedMac, o.mac, 6); openedRadio = o.radio; haveOpened = true;
-            screen = Screen::ALERT; alertUntil = cfg.alertSeconds ? ui.nowMs + (uint32_t)cfg.alertSeconds * 1000u : 0;
-        }
+        if (live) { ble.drain(now, heard); wifi.drain(now, heard); }
+        else while (next < obs.size() && obs[next].tMs <= now) heard.push_back(obs[next++]);
+        for (const Observation& o : heard) app.heard(o, now);
         if (frame % 25 == 0) {
-            if (live) store.prune(ui.nowMs, 120000);                            // forget ordinary devices after 2 minutes
-            const int b = batteryPercent(); if (b >= 0) ui.battery = b;
+            if (live) store.prune(now, 120000);                                 // forget ordinary devices after 2 minutes
+            const int b = batteryPercent(); if (b >= 0) app.ui.battery = b;
         }
-        if (screen == Screen::ALERT && alertUntil && ui.nowMs >= alertUntil) { screen = back; alertUntil = 0; }
-        if (noticeUntil && ui.nowMs >= noticeUntil) { ui.notice.clear(); noticeUntil = 0; }
-        if (screen == Screen::HUNT) if (const Contact* k = opened()) {
-            if (k->lastMs != huntHeard) { huntHeard = k->lastMs; huntEma = 0.6 * huntEma + 0.4 * k->rssi; }
-            if (ui.nowMs - huntSnapAt >= 2000) {
-                ui.huntTrend = huntEma - huntSnap > 2 ? 1 : huntEma - huntSnap < -2 ? -1 : 0;
-                huntSnap = huntEma; huntSnapAt = ui.nowMs;
-            }
-            ui.huntDbm = (int)(huntEma - 0.5);
-        }
-        const int rows = (int)store.flagged().size();
-        if (ui.selected >= rows) ui.selected = rows > 0 ? rows - 1 : 0;
-        switch (screen) {
-            case Screen::BOOT:  drawBoot(c, ui); break;
-            case Screen::HOME:  drawHome(c, ui, store); break;
-            case Screen::LOG:   drawLog(c, ui, store); break;
-            case Screen::ALERT: drawAlert(c, ui, store, opened()); break;
-            case Screen::HUNT:  drawHunt(c, ui, opened()); break;
-            case Screen::INFO:  drawInfo(c, ui, opened()); break;
-            case Screen::SETTINGS: drawSettings(c, settingsRows(), setRow); break;
-            case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
-        }
+        app.tick(now);
+        app.draw(c);
         fb.show(c);
         const Key k = keys ? kb.poll(frameMs) : (usleep(frameMs * 1000), Key::NONE);
-        if (k == Key::NONE) { if (!keys && frame == 15 && screen == Screen::BOOT) screen = Screen::HOME; continue; }
-        if (screen == Screen::BOOT) {                       // any key leaves the boot screen
-            screen = Screen::HOME;
-            if (pending) {                                  // show what turned up while it was waiting
-                pending = false; back = Screen::HOME;
-                std::memcpy(openedMac, pendingMac, 6); openedRadio = pendingRadio; haveOpened = true;
-                screen = Screen::ALERT; alertUntil = cfg.alertSeconds ? ui.nowMs + (uint32_t)cfg.alertSeconds * 1000u : 0;
-            }
-            continue;
-        }
-        if (screen == Screen::CONFIRM_EXIT) { if (k == Key::OK) break; screen = Screen::HOME; continue; }
-        if (screen == Screen::SETTINGS) {
-            const int n = (int)settingsRows().size();
-            if (k == Key::UP && setRow > 0) setRow--;
-            else if (k == Key::DOWN && setRow + 1 < n) setRow++;
-            else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
-                if (setRow == 0) cfg.alerts = !cfg.alerts;
-                else if (setRow == 1) cfg.alertSeconds = cfg.alertSeconds == 6 ? 15 : cfg.alertSeconds == 15 ? 0 : 6;
-                else if (setRow == 2) cfg.trackerAlerts = !cfg.trackerAlerts;
-                else if (setRow == 3) { cfg.wifiSeconds = cfg.wifiSeconds == 15 ? 60 : cfg.wifiSeconds == 60 ? 0 : 15; wifi.setPeriod(cfg.wifiSeconds); }
-                else if (setRow == 4 && k == Key::OK) { store.clearIgnored(); saveLists(); }
-                else if (setRow == 5 && k == Key::OK) { store.clearWatched(); saveLists(); }
-                saveCfg();
-            }
-            else if (k == Key::BACK || k == Key::S) screen = Screen::HOME;
-            continue;
-        }
-        if (screen == Screen::HOME) {
-            if (k == Key::L) screen = Screen::LOG;
-            else if (k == Key::S) { setRow = 0; screen = Screen::SETTINGS; }
-            else if (k == Key::BACK || k == Key::QUIT) screen = Screen::CONFIRM_EXIT;   // leaving the app asks first
-        } else if (screen == Screen::LOG) {
-            if (k == Key::UP && ui.selected > 0) ui.selected--;
-            else if (k == Key::DOWN && ui.selected + 1 < rows && ui.selected < 5) ui.selected++;
-            else if (k == Key::OK && rows > 0) {
-                const Contact* k2 = store.flagged()[ui.selected];
-                std::memcpy(openedMac, k2->mac, 6); openedRadio = k2->radio; haveOpened = true;
-                back = Screen::LOG; screen = Screen::ALERT; alertUntil = 0;       // opened by hand: stays until a key
-            }
-            else if (k == Key::BACK || k == Key::L || k == Key::S) screen = Screen::HOME;
-        } else if (screen == Screen::ALERT) {
-            const Contact* cur = opened();
-            alertUntil = 0;                                 // you touched it: it stays until you leave
-            if (cur && k == Key::H) {
-                huntEma = huntSnap = cur->rssi; huntHeard = cur->lastMs; huntSnapAt = ui.nowMs;
-                ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen = Screen::HUNT;
-            } else if (cur && k == Key::M) {
-                screen = Screen::INFO;
-            } else if (cur && k == Key::W) {
-                const bool on = !cur->watched;
-                store.setWatched(openedRadio, openedMac, on, std::string(shortKind(cur->type)) + " " + cur->label);
-                saveLists();
-                ui.notice = on ? "WATCHING" : "WATCH OFF"; noticeUntil = ui.nowMs + 1500;
-            } else if (cur && k == Key::I) {
-                store.setIgnored(openedRadio, openedMac, true, std::string(shortKind(cur->type)) + " " + cur->label);
-                store.setWatched(openedRadio, openedMac, false);
-                saveLists();
-                haveOpened = false; screen = back;          // it leaves the log and will not alert again
-            } else {
-                screen = back;
-            }
-        } else if (screen == Screen::HUNT || screen == Screen::INFO) {
-            screen = Screen::ALERT;                         // any key: back to the card
-        }
+        if (k == Key::NONE) { if (!keys && frame == 15 && app.screen() == App::Screen::BOOT) app.key(Key::OTHER, now); continue; }
+        if (!app.key(k, now)) break;
     }
     if (maxFrames <= 0) { Canvas blank; blank.clear(Rgb{0, 0, 0}); fb.show(blank); }   // leave the screen dark on exit
     return 0;
@@ -272,6 +161,49 @@ static int runScan(int seconds) {
                 adverts, store.countRadio(Radio::BLE), store.countRadio(Radio::WIFI), wifi.scans(), wifi.failures(), seconds, store.countFlagged());
     for (const Contact* k : store.flagged()) printContact(*k);
     return adverts > 0 ? 0 : 3;
+}
+
+// Drive the screen flow from a script and print where each step lands. No radios, display or clock.
+static int flowTest(const std::vector<Observation>& obs) {
+    ContactStore store; Settings cfg; int saves = 0;
+    App::Hooks hooks; hooks.saveLists = [&] { saves++; }; hooks.saveSettings = [&] { saves++; };
+    App app(store, cfg, hooks);
+    uint32_t now = 0; bool running = true;
+    auto show = [&](const char* did) {
+        app.tick(now);
+        std::printf("%-34s -> %-12s flagged=%u row=%d\n", did, running ? App::name(app.screen()) : "(left the app)", store.countFlagged(), app.ui.selected);
+    };
+    auto press = [&](const char* nameOfKey, Key k) { now += 200; running = app.key(k, now); show((std::string("press ") + nameOfKey).c_str()); };
+    auto hearAll = [&] { for (const Observation& o : obs) app.heard(o, now); };
+
+    show("start");
+    hearAll(); show("devices heard during boot");                // the boot screen must hold
+    now += 30000; show("30 s later, still no key");
+    press("any key", Key::OTHER);                                // the held alert appears
+    now += 7000; show("7 s later (card timed out)");
+    press("OK (newest contact)", Key::OK);
+    press("M (more info)", Key::M);
+    press("ESC", Key::BACK);
+    press("H (hunt)", Key::H);
+    press("ESC", Key::BACK);
+    press("an unrelated key (9)", Key::OTHER);                   // must not close the card
+    press("W (watch)", Key::W);
+    press("ESC", Key::BACK);
+    press("L (log)", Key::L);
+    for (int i = 0; i < 9; i++) press("down", Key::DOWN);        // past the sixth row and off the end
+    press("OK (open row)", Key::OK);
+    press("I (ignore)", Key::I);                                 // back to the log, one fewer
+    press("ESC", Key::BACK);
+    press("S (settings)", Key::S);
+    press("down", Key::DOWN); press("OK (change)", Key::OK);
+    hearAll(); show("a device heard while in settings");         // must not be interrupted
+    press("ESC", Key::BACK);
+    press("ESC (home)", Key::BACK);                              // asks first
+    press("some other key", Key::OTHER);                         // stays
+    press("ESC (home)", Key::BACK);
+    press("OK", Key::OK);                                        // leaves
+    std::printf("saves=%d alert_seconds=%d ignored=%u watched=%u\n", saves, cfg.alertSeconds, (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size());
+    return running ? 1 : 0;
 }
 
 static int selfTest() {
@@ -383,6 +315,7 @@ int main(int argc, char** argv) {
         std::string err;
         if (!loadReplay(replay, obs, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
         if (cmd == "run") return runDevice(obs, false, fbPath, geometry, keyPath, frames);
+        if (cmd == "flowtest") return flowTest(obs);
         for (const Observation& o : obs) { store.ingest(o); if (o.tMs > ui.nowMs) ui.nowMs = o.tMs; }
     }
 

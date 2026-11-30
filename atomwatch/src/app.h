@@ -1,0 +1,50 @@
+// ATOMWATCH - which screen is showing and what each key does.
+// Kept apart from the radios, the display and the clock so the whole flow can
+// be driven by a script and checked (see `atomwatch flowtest`).
+// New code for this fork (GPL-3.0-or-later).
+#pragma once
+#include <functional>
+#include <string>
+#include "canvas.h"
+#include "device.h"
+#include "lists.h"
+#include "model.h"
+#include "ui.h"
+
+class App {
+public:
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, CONFIRM_EXIT };
+
+    // What the app asks of the outside world. Any may be left empty.
+    struct Hooks {
+        std::function<void()> saveLists;                       // the ignore or watch list changed
+        std::function<void()> saveSettings;                    // a setting changed
+        std::function<void(int)> wifiPeriod;                   // the Wi-Fi scan interval changed
+        std::function<void(const Contact&, Heard)> flagged;    // something for the log file
+    };
+
+    App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) {}
+
+    void heard(const Observation& o, uint32_t nowMs);   // one observation from a radio or a recording
+    void tick(uint32_t nowMs);                          // once a frame, before drawing
+    bool key(Key k, uint32_t nowMs);                    // returns false when the owner has chosen to leave
+    void draw(Canvas& c);
+
+    Screen screen() const { return screen_; }
+    static const char* name(Screen s);
+    UiCtx ui;                                           // the caller sets status, battery and clock
+
+private:
+    const Contact* opened() const { return haveOpened_ ? store_.find(openedRadio_, openedMac_) : nullptr; }
+    void open(const Contact& k, Screen back, uint32_t untilMs);
+    std::vector<std::pair<std::string, std::string>> settingsRows() const;
+    uint32_t alertEnd(uint32_t nowMs) const { return cfg_.alertSeconds ? nowMs + (uint32_t)cfg_.alertSeconds * 1000u : 0; }
+
+    ContactStore& store_; Settings& cfg_; Hooks hooks_;
+    Screen screen_ = Screen::BOOT, back_ = Screen::HOME;
+    bool haveOpened_ = false; uint8_t openedMac_[6] = {0}; Radio openedRadio_ = Radio::BLE;
+    bool pending_ = false; uint8_t pendingMac_[6] = {0}; Radio pendingRadio_ = Radio::BLE;   // an alert held back during boot
+    uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
+    double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
+    int setRow_ = 0;
+};

@@ -1,0 +1,36 @@
+start                              -> BOOT         flagged=0 row=0
+devices heard during boot          -> BOOT         flagged=8 row=0
+30 s later, still no key           -> BOOT         flagged=8 row=0
+press any key                      -> CARD         flagged=8 row=0
+7 s later (card timed out)         -> HOME         flagged=8 row=0
+press OK (newest contact)          -> CARD         flagged=8 row=0
+press M (more info)                -> INFO         flagged=8 row=0
+press ESC                          -> CARD         flagged=8 row=0
+press H (hunt)                     -> HUNT         flagged=8 row=0
+press ESC                          -> CARD         flagged=8 row=0
+press an unrelated key (9)         -> CARD         flagged=8 row=0
+press W (watch)                    -> CARD         flagged=8 row=0
+press ESC                          -> HOME         flagged=8 row=0
+press L (log)                      -> LOG          flagged=8 row=0
+press down                         -> LOG          flagged=8 row=1
+press down                         -> LOG          flagged=8 row=2
+press down                         -> LOG          flagged=8 row=3
+press down                         -> LOG          flagged=8 row=4
+press down                         -> LOG          flagged=8 row=5
+press down                         -> LOG          flagged=8 row=6
+press down                         -> LOG          flagged=8 row=7
+press down                         -> LOG          flagged=8 row=7
+press down                         -> LOG          flagged=8 row=7
+press OK (open row)                -> CARD         flagged=8 row=7
+press I (ignore)                   -> LOG          flagged=7 row=6
+press ESC                          -> HOME         flagged=7 row=6
+press S (settings)                 -> SETTINGS     flagged=7 row=6
+press down                         -> SETTINGS     flagged=7 row=6
+press OK (change)                  -> SETTINGS     flagged=7 row=6
+a device heard while in settings   -> SETTINGS     flagged=7 row=6
+press ESC                          -> HOME         flagged=7 row=6
+press ESC (home)                   -> CONFIRM_EXIT flagged=7 row=6
+press some other key               -> HOME         flagged=7 row=6
+press ESC (home)                   -> CONFIRM_EXIT flagged=7 row=6
+press OK                           -> (left the app) flagged=7 row=6
+saves=3 alert_seconds=15 ignored=1 watched=1

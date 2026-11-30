@@ -21,6 +21,28 @@ USB adapter.
 
 Not built yet: raw Wi-Fi capture.
 
+## Screens and keys
+
+The arrows are printed on `F` (up), `X` (down), `Z` (left) and `C` (right). Those
+letters work as arrows with or without `Fn`, and holding one repeats it.
+
+| Screen | How you get there | Keys |
+| --- | --- | --- |
+| Boot | Starting the app | Any key: home. It waits for you; an alert that arrives meanwhile shows afterwards |
+| Home (radar) | From boot, or `ESC` from the log, settings or a card | `OK` the newest contact's card, `L` log, `S` settings, `ESC` asks to exit |
+| Log | `L` on home | Arrows move through every flagged contact, `OK` opens its card, `ESC` or `L` home |
+| Card | `OK` on home or in the log, or by itself when something new is flagged | `H` hunt, `W` watch on or off, `I` ignore, `M` more info, `ESC` or `OK` close. Other keys do nothing |
+| Hunt, More info | `H` or `M` on a card | Any key: back to the card |
+| Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
+| Exit question | `ESC` on home | `OK` leaves the app, any other key stays |
+
+A card that appears by itself closes after the alert time unless you press a
+key on it; then it stays until you close it. Alerts never interrupt a card you
+are reading, a hunt, an info page, settings or the exit question.
+
+`./atomwatch flowtest --replay tests/fixture.replay` walks all of this from a
+script and prints where each key press lands; it is part of `make test`.
+
 ## Settings
 
 `S` on the home screen. Arrows move, `OK` changes, `ESC` goes back. Saved in

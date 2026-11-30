@@ -105,21 +105,21 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
     c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, "L:LOG   S:SETTINGS   ESC:EXIT");
+    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  L:LOG  S:SETTINGS  ESC:EXIT" : "L:LOG   S:SETTINGS   ESC:EXIT");
     c.scanlines();
 }
 
 void drawLog(Canvas& c, const UiCtx& u, const ContactStore& s) {
     c.clear(BG);
     const auto f = s.flagged();
-    header(c, "CONTACT LOG", fmt("%u/%u", (unsigned)f.size(), (unsigned)s.all().size()));
+    header(c, "CONTACT LOG", f.empty() ? std::string() : fmt("%d OF %u", u.selected + 1, (unsigned)f.size()));
     c.text(6, 25, "TIME", SOFT, 1); c.text(78, 25, "KIND", SOFT, 1);
     c.text(198, 25, "MATCH", SOFT, 1); c.textRight(Canvas::W - 6, 25, "SIG", SOFT, 1);
     const int rows = 6, rowH = 19, y0 = 36;
-    for (int i = 0; i < rows && i < (int)f.size(); i++) {
-        const Contact& k = *f[i];
+    for (int i = 0; i < rows && u.logTop + i < (int)f.size(); i++) {
+        const Contact& k = *f[u.logTop + i];
         const int y = y0 + i * rowH;
-        const bool sel = i == u.selected;
+        const bool sel = u.logTop + i == u.selected;
         const Severity sv = severityOf(k.type);
         Rgb fg = GREEN, kindCol = sv == Severity::ATTACK ? RED : AMBER;
         if (sel) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; kindCol = BG; }
@@ -130,7 +130,9 @@ void drawLog(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
     if (f.empty()) c.textCenter(Canvas::W / 2, 80, "NOTHING FLAGGED YET", SOFT, 2);
-    footer(c, "ARROWS:MOVE  OK:OPEN  ESC:BACK");
+    if (u.logTop > 0) c.text(Canvas::W - 12, 25, "^", SOFT, 1);                                   // more above
+    if (u.logTop + rows < (int)f.size()) c.text(Canvas::W - 12, Canvas::H - 24, "v", SOFT, 1);     // more below
+    footer(c, "ARROWS:MOVE   OK:OPEN CARD   ESC:BACK");
     c.scanlines();
 }
 
@@ -166,7 +168,7 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     c.textRight(xr, 112, fmt("%d", (int)k->rssi), fg, 2);
     if (!u.notice.empty()) c.textCenter(Canvas::W / 2, 134, u.notice, fg, 2);
     else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
-    footer(c, k->watched ? "H:HUNT  W:UNWATCH  I:IGNORE  M:MORE INFO" : "H:HUNT  W:WATCH  I:IGNORE  M:MORE INFO", fg, fg);
+    footer(c, k->watched ? "H:HUNT W:UNWATCH I:IGNORE M:INFO ESC:CLOSE" : "H:HUNT  W:WATCH  I:IGNORE  M:INFO  ESC:CLOSE", fg, fg);
     c.scanlines();
 }
 
@@ -200,7 +202,7 @@ void drawHunt(Canvas& c, const UiCtx& u, const Contact* k) {
     }
     const char* trend = stale ? "NO SIGNAL" : u.huntTrend > 0 ? "GETTING CLOSER" : u.huntTrend < 0 ? "GETTING FARTHER" : "STEADY";
     c.textCenter(Canvas::W / 2, 130, trend, stale ? AMBER : u.huntTrend > 0 ? AMBER : SOFT, 2);
-    footer(c, fmt("LAST HEARD %u S AGO     ESC:STOP", (unsigned)(age / 1000)));
+    footer(c, fmt("LAST HEARD %u S AGO     ANY KEY:BACK TO CARD", (unsigned)(age / 1000)));
     c.scanlines();
 }
 
@@ -220,7 +222,7 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
         c.text(6, 138, fmt("AT:   %.4f, %.4f  %d M UP", k->rid.lat, k->rid.lon, (int)std::lround(k->rid.altM)), AMBER, 1);
     else if (k->radio == Radio::BLE)
         c.text(6, 138, "NOTE: BLUETOOTH ADDRESSES CHANGE OVER TIME", DIM, 1);
-    footer(c, "ESC:BACK");
+    footer(c, "ANY KEY:BACK TO CARD");
     c.scanlines();
 }
 

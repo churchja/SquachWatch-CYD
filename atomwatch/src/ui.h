@@ -12,6 +12,7 @@ struct UiCtx {
     int      battery = 82;              // percent
     uint32_t nowMs = 0;                 // replay time of "now"
     int      selected = 0;              // highlighted log row
+    int      logTop = 0;                // first log row on screen, so a long log scrolls
     std::string status = "LISTENING";   // one line on the home screen: which radios are working
     int      huntDbm = 0;               // smoothed signal of the hunted device
     int      huntTrend = 0;             // +1 getting closer, -1 getting farther, 0 steady

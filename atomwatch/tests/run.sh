@@ -27,6 +27,10 @@ if diff -u tests/expected_selftest.txt tests/out/selftest.txt; then echo "PASS h
 $bin iwparse tests/iw_sample.txt > tests/out/iwparse.txt
 if diff -u tests/expected_iwparse.txt tests/out/iwparse.txt; then echo "PASS wifi listing"; else echo "FAIL wifi listing"; fail=1; fi
 
+# The screen flow, walked by a script: every screen, every way in and out.
+$bin flowtest --replay $fx > tests/out/flow.txt || true
+if diff -u tests/expected_flow.txt tests/out/flow.txt; then echo "PASS screen flow"; else echo "FAIL screen flow"; fail=1; fi
+
 # Malformed input must be refused, not crash.
 printf 'BLE 1 not-a-mac -50 00\n' > tests/out/bad.replay
 if $bin classify --replay tests/out/bad.replay 2>/dev/null; then echo "FAIL bad input accepted"; fail=1; else echo "PASS bad input refused"; fi
