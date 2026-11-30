@@ -1,6 +1,6 @@
 // ATOMWATCH command line. New code for this fork (GPL-3.0-or-later).
 //   atomwatch classify --replay FILE
-//   atomwatch render boot|home|log|alert|hunt|info|settings|confirm --replay FILE --out FILE.png [--select N]
+//   atomwatch render boot|home|log|alert|hunt|info|device|settings|confirm --replay FILE --out FILE.png [--select N]
 //   atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
 //   atomwatch scan [--seconds N]          print what the Bluetooth scanner hears
 //   atomwatch selftest                    decode a built-in HCI packet
@@ -27,7 +27,7 @@
 static int usage() {
     std::fprintf(stderr,
         "usage: atomwatch classify --replay FILE\n"
-        "       atomwatch render boot|home|log|alert|hunt|info|settings|confirm --replay FILE --out FILE.png [--select N]\n"
+        "       atomwatch render boot|home|log|alert|hunt|info|device|settings|confirm --replay FILE --out FILE.png [--select N]\n"
         "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
         "       atomwatch scan [--seconds N]\n"
         "       atomwatch selftest\n"
@@ -171,7 +171,9 @@ static int flowTest(const std::vector<Observation>& obs) {
     uint32_t now = 0; bool running = true;
     auto show = [&](const char* did) {
         app.tick(now);
-        std::printf("%-34s -> %-12s flagged=%u row=%d\n", did, running ? App::name(app.screen()) : "(left the app)", store.countFlagged(), app.ui.selected);
+        std::string where = running ? App::name(app.screen()) : "(left the app)";
+        if (running && app.screen() == App::Screen::LOG) where += std::string(" ") + App::name(app.list());
+        std::printf("%-34s -> %-16s flagged=%u row=%d\n", did, where.c_str(), store.countFlagged(), app.ui.selected);
     };
     auto press = [&](const char* nameOfKey, Key k) { now += 200; running = app.key(k, now); show((std::string("press ") + nameOfKey).c_str()); };
     auto hearAll = [&] { for (const Observation& o : obs) app.heard(o, now); };
@@ -193,6 +195,18 @@ static int flowTest(const std::vector<Observation>& obs) {
     for (int i = 0; i < 9; i++) press("down", Key::DOWN);        // past the sixth row and off the end
     press("OK (open row)", Key::OK);
     press("I (ignore)", Key::I);                                 // back to the log, one fewer
+    press("right (all devices)", Key::RIGHT);                    // every device heard, flagged or not
+    press("down", Key::DOWN);
+    press("OK (open an ordinary device)", Key::OK);              // any device has a card
+    press("W (watch)", Key::W);
+    press("H (hunt)", Key::H);
+    press("ESC", Key::BACK);
+    press("ESC", Key::BACK);
+    press("right (ignored)", Key::RIGHT);
+    press("OK (open the ignored device)", Key::OK);
+    press("I (stop ignoring)", Key::I);                          // the card stays; it is flagged again
+    press("ESC", Key::BACK);
+    press("right (flagged)", Key::RIGHT);
     press("ESC", Key::BACK);
     press("S (settings)", Key::S);
     press("down", Key::DOWN); press("OK (change)", Key::OK);
@@ -202,6 +216,15 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // Nothing flagged at all: OK on the home screen must still lead to a card.
+        ContactStore quiet; Settings c2; App a2(quiet, c2, App::Hooks{});
+        Observation o; o.radio = Radio::WIFI; o.tMs = 1; o.rssi = -50; o.ssid = "HomeNet"; o.mac[5] = 7;
+        a2.heard(o, 1); a2.tick(1); a2.key(Key::OTHER, 2); a2.tick(2);
+        a2.key(Key::OK, 3); a2.tick(3);
+        std::printf("nothing flagged: OK on home -> %s %s\n", App::name(a2.screen()), App::name(a2.list()));
+        a2.key(Key::OK, 4); a2.tick(4);
+        std::printf("nothing flagged: OK on the row -> %s\n", App::name(a2.screen()));
+    }
     std::printf("saves=%d alert_seconds=%d ignored=%u watched=%u\n", saves, cfg.alertSeconds, (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size());
     return running ? 1 : 0;
 }
@@ -340,10 +363,16 @@ int main(int argc, char** argv) {
         Canvas c;
         if (screen == "boot") drawBoot(c, ui);
         else if (screen == "home") drawHome(c, ui, store);
-        else if (screen == "log") drawLog(c, ui, store);
+        else if (screen == "log") drawLog(c, ui, store.flagged());
         else if (screen == "alert") drawAlert(c, ui, store);
         else if (screen == "hunt") { const Contact* k = store.latestFlagged(); if (k) { ui.huntDbm = k->rssi; ui.huntTrend = 1; } drawHunt(c, ui, k); }
         else if (screen == "info") drawInfo(c, ui, store.latestFlagged());
+        else if (screen == "device") {                  // the card of an ordinary, unflagged device
+            const Contact* plain = nullptr;
+            for (const Contact& k : store.all()) if (k.type == DetectionType::UNKNOWN) { plain = &k; break; }
+            if (!plain) return usage();
+            drawAlert(c, ui, store, plain);
+        }
         else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
         else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY");

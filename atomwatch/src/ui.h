@@ -21,8 +21,9 @@ struct UiCtx {
 
 void drawBoot (Canvas& c, const UiCtx& u);
 void drawHome (Canvas& c, const UiCtx& u, const ContactStore& s);
-void drawLog  (Canvas& c, const UiCtx& u, const ContactStore& s);
-// Draws the alert card for `k`; pass nullptr to show the newest flagged contact.
+// A list of devices. `title` names the list; `rows` is what it holds, in order.
+void drawLog  (Canvas& c, const UiCtx& u, const std::vector<const Contact*>& rows, const std::string& title = "FLAGGED");
+// Draws the card for `k`, flagged or ordinary; pass nullptr to show the newest flagged contact.
 void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* k = nullptr);
 // A large signal meter for walking toward one device.
 void drawHunt (Canvas& c, const UiCtx& u, const Contact* k);

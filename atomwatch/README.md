@@ -29,9 +29,9 @@ letters work as arrows with or without `Fn`, and holding one repeats it.
 | Screen | How you get there | Keys |
 | --- | --- | --- |
 | Boot | Starting the app | Any key: home. It waits for you; an alert that arrives meanwhile shows afterwards |
-| Home (radar) | From boot, or `ESC` from the log, settings or a card | `OK` the newest contact's card, `L` log, `S` settings, `ESC` asks to exit |
-| Log | `L` on home | Arrows move through every flagged contact, `OK` opens its card, `ESC` or `L` home |
-| Card | `OK` on home or in the log, or by itself when something new is flagged | `H` hunt, `W` watch on or off, `I` ignore, `M` more info, `ESC` or `OK` close. Other keys do nothing |
+| Home (radar) | From boot, or `ESC` from the lists, settings or a card | `OK` the newest contact's card (with nothing flagged: the list of all devices), `L` lists, `S` settings, `ESC` asks to exit |
+| Lists | `L` on home | Three lists: FLAGGED, ALL DEVICES, IGNORED. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
+| Card | `OK` on home or in a list, or by itself when something new is flagged | `H` hunt, `W` watch on or off, `I` ignore (on an ignored device: stop ignoring), `M` more info, `ESC` or `OK` close. Other keys do nothing |
 | Hunt, More info | `H` or `M` on a card | Any key: back to the card |
 | Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
 | Exit question | `ESC` on home | `OK` leaves the app, any other key stays |
@@ -61,7 +61,7 @@ script and prints where each key press lands; it is part of `make test`.
 
 | Key | Does |
 | --- | --- |
-| `I` | Ignore: the device leaves the log and never alerts again, across restarts |
+| `I` | Ignore: the device moves to the IGNORED list and never alerts again, across restarts. Open it there and press `I` again to bring it back |
 | `W` | Watch: alert again each time the device comes back after a minute or more of silence. `W` again turns it off |
 | `H` | Hunt: a large signal meter that says whether you are getting closer |
 | `M` | More info: what the device is, why it was flagged, when it was seen |

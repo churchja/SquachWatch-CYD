@@ -1,4 +1,5 @@
 #include "app.h"
+#include <algorithm>
 #include <cstring>
 
 const char* App::name(Screen s) {
@@ -7,6 +8,26 @@ const char* App::name(Screen s) {
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
         case Screen::SETTINGS: return "SETTINGS"; default: return "CONFIRM_EXIT";
     }
+}
+
+const char* App::name(List l) { return l == List::FLAGGED ? "FLAGGED" : l == List::ALL ? "ALL DEVICES" : "IGNORED"; }
+
+std::vector<const Contact*> App::rows() const {
+    if (list_ == List::FLAGGED) return store_.flagged();
+    std::vector<const Contact*> out;
+    for (const Contact& c : store_.all()) if (c.ignored == (list_ == List::IGNORED)) out.push_back(&c);
+    // Strongest signal first, in 8 dB steps so rows do not swap on every small flicker.
+    std::stable_sort(out.begin(), out.end(), [](const Contact* a, const Contact* b) {
+        const int sa = (a->rssi - 127) / 8, sb = (b->rssi - 127) / 8;
+        return sa != sb ? sa > sb : a->firstMs < b->firstMs; });
+    return out;
+}
+
+void App::showList(List l) { list_ = l; ui.selected = 0; ui.logTop = 0; haveSel_ = false; screen_ = Screen::LOG; }
+
+void App::follow(const std::vector<const Contact*>& r) {
+    haveSel_ = ui.selected >= 0 && ui.selected < (int)r.size();
+    if (haveSel_) { std::memcpy(selMac_, r[ui.selected]->mac, 6); selRadio_ = r[ui.selected]->radio; }
 }
 
 static bool isTracker(DetectionType t) {
@@ -50,8 +71,8 @@ void App::tick(uint32_t nowMs) {
     ui.nowMs = nowMs;
     if (screen_ == Screen::ALERT && alertUntil_ && nowMs >= alertUntil_) { screen_ = back_; alertUntil_ = 0; }
     if (noticeUntil_ && nowMs >= noticeUntil_) { ui.notice.clear(); noticeUntil_ = 0; }
-    // A card, hunt or info page whose device is gone or has been ignored closes itself.
-    if ((screen_ == Screen::ALERT || screen_ == Screen::HUNT || screen_ == Screen::INFO) && (!opened() || opened()->ignored)) {
+    // A card, hunt or info page whose device is no longer being heard closes itself.
+    if ((screen_ == Screen::ALERT || screen_ == Screen::HUNT || screen_ == Screen::INFO) && !opened()) {
         haveOpened_ = false; alertUntil_ = 0; screen_ = back_;
     }
     if (screen_ == Screen::HUNT) if (const Contact* k = opened()) {
@@ -62,7 +83,11 @@ void App::tick(uint32_t nowMs) {
         }
         ui.huntDbm = (int)(huntEma_ - 0.5);
     }
-    const int rows = (int)store_.flagged().size();
+    const auto r = rows();
+    const int rows = (int)r.size();
+    if (haveSel_) {                                                     // the list reorders as signals change: stay on the same device
+        for (int i = 0; i < rows; i++) if (r[i]->radio == selRadio_ && std::memcmp(r[i]->mac, selMac_, 6) == 0) { ui.selected = i; break; }
+    }
     if (ui.selected >= rows) ui.selected = rows > 0 ? rows - 1 : 0;
     if (ui.selected < ui.logTop) ui.logTop = ui.selected;               // keep the highlighted row on screen
     if (ui.selected > ui.logTop + 5) ui.logTop = ui.selected - 5;
@@ -71,7 +96,8 @@ void App::tick(uint32_t nowMs) {
 
 bool App::key(Key k, uint32_t nowMs) {
     if (k == Key::NONE) return true;
-    const int rows = (int)store_.flagged().size();
+    const auto r = rows();
+    const int rows = (int)r.size();
     switch (screen_) {
     case Screen::BOOT:                                  // any key leaves the boot screen
         screen_ = Screen::HOME;
@@ -82,8 +108,11 @@ bool App::key(Key k, uint32_t nowMs) {
         return true;
 
     case Screen::HOME:
-        if (k == Key::L) screen_ = Screen::LOG;
-        else if (k == Key::OK) { if (const Contact* last = store_.latestFlagged()) open(*last, Screen::HOME, 0); }   // newest contact's card
+        if (k == Key::L) showList(store_.countFlagged() ? List::FLAGGED : List::ALL);
+        else if (k == Key::OK) {                        // newest contact's card; with nothing flagged, every device heard
+            if (const Contact* last = store_.latestFlagged()) open(*last, Screen::HOME, 0);
+            else showList(List::ALL);
+        }
         else if (k == Key::S) { setRow_ = 0; screen_ = Screen::SETTINGS; }
         else if (k == Key::BACK || k == Key::QUIT) screen_ = Screen::CONFIRM_EXIT;      // leaving the app asks first
         return true;
@@ -94,9 +123,11 @@ bool App::key(Key k, uint32_t nowMs) {
         return true;
 
     case Screen::LOG:
-        if (k == Key::UP) { if (ui.selected > 0) ui.selected--; }
-        else if (k == Key::DOWN) { if (ui.selected + 1 < rows) ui.selected++; }
-        else if (k == Key::OK) { if (rows > 0) open(*store_.flagged()[ui.selected], Screen::LOG, 0); }   // opened by hand: stays until a key
+        if (k == Key::UP) { if (ui.selected > 0) ui.selected--; follow(r); }
+        else if (k == Key::DOWN) { if (ui.selected + 1 < rows) ui.selected++; follow(r); }
+        else if (k == Key::RIGHT) showList(list_ == List::FLAGGED ? List::ALL : list_ == List::ALL ? List::IGNORED : List::FLAGGED);
+        else if (k == Key::LEFT) showList(list_ == List::FLAGGED ? List::IGNORED : list_ == List::ALL ? List::FLAGGED : List::ALL);
+        else if (k == Key::OK) { if (ui.selected < rows) open(*r[ui.selected], Screen::LOG, 0); }   // opened by hand: stays until a key
         else if (k == Key::BACK || k == Key::L) screen_ = Screen::HOME;
         return true;
 
@@ -108,16 +139,20 @@ bool App::key(Key k, uint32_t nowMs) {
             ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen_ = Screen::HUNT;
         } else if (cur && k == Key::M) {
             screen_ = Screen::INFO;
-        } else if (cur && k == Key::W) {
+        } else if (cur && k == Key::W && !cur->ignored) {
             const bool on = !cur->watched;
-            store_.setWatched(openedRadio_, openedMac_, on, std::string(shortKind(cur->type)) + " " + cur->label);
+            store_.setWatched(openedRadio_, openedMac_, on, std::string(kindOf(*cur)) + " " + titleOf(*cur));
             if (hooks_.saveLists) hooks_.saveLists();
             ui.notice = on ? "WATCHING" : "WATCH OFF"; noticeUntil_ = nowMs + 1500;
+        } else if (cur && k == Key::I && cur->ignored) {
+            store_.setIgnored(openedRadio_, openedMac_, false);         // taken back off the ignore list; the card stays
+            if (hooks_.saveLists) hooks_.saveLists();
+            ui.notice = "NO LONGER IGNORED"; noticeUntil_ = nowMs + 1500;
         } else if (cur && k == Key::I) {
-            store_.setIgnored(openedRadio_, openedMac_, true, std::string(shortKind(cur->type)) + " " + cur->label);
+            store_.setIgnored(openedRadio_, openedMac_, true, std::string(kindOf(*cur)) + " " + titleOf(*cur));
             store_.setWatched(openedRadio_, openedMac_, false);
             if (hooks_.saveLists) hooks_.saveLists();
-            haveOpened_ = false; screen_ = back_;       // it leaves the log and will not alert again
+            haveOpened_ = false; haveSel_ = false; screen_ = back_;   // it moves to the ignored list and will not alert again
         } else if (k == Key::BACK || k == Key::OK || k == Key::QUIT) {
             screen_ = back_;                            // close the card
         }                                               // any other key: stay on the card
@@ -152,7 +187,7 @@ void App::draw(Canvas& c) {
     switch (screen_) {
         case Screen::BOOT:  drawBoot(c, ui); break;
         case Screen::HOME:  drawHome(c, ui, store_); break;
-        case Screen::LOG:   drawLog(c, ui, store_); break;
+        case Screen::LOG:   drawLog(c, ui, rows(), name(list_)); break;
         case Screen::ALERT: drawAlert(c, ui, store_, opened()); break;
         case Screen::HUNT:  drawHunt(c, ui, opened()); break;
         case Screen::INFO:  drawInfo(c, ui, opened()); break;

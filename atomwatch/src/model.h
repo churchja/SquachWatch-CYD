@@ -37,6 +37,11 @@ enum class Severity : uint8_t { ORDINARY, FLAGGED, ATTACK };
 Severity severityOf(DetectionType t);
 // A short, screen-friendly name: "TRACKER", "CAMERA", "DRONE"...
 const char* shortKind(DetectionType t);
+struct Contact;
+// The same, but an ordinary device is named by its radio: "BLUETOOTH" or "WI-FI".
+const char* kindOf(const Contact& k);
+// The best few words to tell one device from another: what matched, else its name, else its address.
+std::string titleOf(const Contact& k);
 
 struct Contact {
     uint8_t       mac[6] = {0};
@@ -44,6 +49,7 @@ struct Contact {
     DetectionType type = DetectionType::UNKNOWN;
     Confidence    conf = Confidence::LOW_CONF;
     std::string   label;
+    std::string   name;                   // what it calls itself: Wi-Fi network name or Bluetooth name, if any
     int8_t        rssi = 0;
     uint32_t      firstMs = 0, lastMs = 0;
     uint32_t      seen = 0;

@@ -105,58 +105,59 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
     c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  L:LOG  S:SETTINGS  ESC:EXIT" : "L:LOG   S:SETTINGS   ESC:EXIT");
+    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  L:LISTS  S:SETTINGS  ESC:EXIT" : "OK:ALL DEVICES  L:LISTS  S:SETTINGS  ESC:EXIT");
     c.scanlines();
 }
 
-void drawLog(Canvas& c, const UiCtx& u, const ContactStore& s) {
+void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, const std::string& title) {
     c.clear(BG);
-    const auto f = s.flagged();
-    header(c, "CONTACT LOG", f.empty() ? std::string() : fmt("%d OF %u", u.selected + 1, (unsigned)f.size()));
+    header(c, "< " + title + " >", f.empty() ? std::string() : fmt("%d OF %u", u.selected + 1, (unsigned)f.size()));
     c.text(6, 25, "TIME", SOFT, 1); c.text(78, 25, "KIND", SOFT, 1);
-    c.text(198, 25, "MATCH", SOFT, 1); c.textRight(Canvas::W - 6, 25, "SIG", SOFT, 1);
+    c.text(198, 25, "WHAT", SOFT, 1); c.textRight(Canvas::W - 16, 25, "SIG", SOFT, 1);
     const int rows = 6, rowH = 19, y0 = 36;
     for (int i = 0; i < rows && u.logTop + i < (int)f.size(); i++) {
         const Contact& k = *f[u.logTop + i];
         const int y = y0 + i * rowH;
         const bool sel = u.logTop + i == u.selected;
         const Severity sv = severityOf(k.type);
-        Rgb fg = GREEN, kindCol = sv == Severity::ATTACK ? RED : AMBER;
+        Rgb fg = GREEN, kindCol = sv == Severity::ATTACK ? RED : sv == Severity::FLAGGED ? AMBER : SOFT;
         if (sel) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; kindCol = BG; }
         c.text(6, y, clockAt(u, k.lastMs), fg, 2);
-        c.text(78, y, clip(shortKind(k.type), 9), kindCol, 2);
+        c.text(78, y, clip(kindOf(k), 9), kindCol, 2);
         if (k.watched) c.text(190, y + 4, "W", fg, 1);
-        c.text(198, y + 4, clip(upper(k.label), 12), fg, 1);
+        c.text(198, y + 4, clip(upper(titleOf(k)), 12), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
-    if (f.empty()) c.textCenter(Canvas::W / 2, 80, "NOTHING FLAGGED YET", SOFT, 2);
+    if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : "NOTHING HERE", SOFT, 2);
     if (u.logTop > 0) c.text(Canvas::W - 12, 25, "^", SOFT, 1);                                   // more above
     if (u.logTop + rows < (int)f.size()) c.text(Canvas::W - 12, Canvas::H - 24, "v", SOFT, 1);     // more below
-    footer(c, "ARROWS:MOVE   OK:OPEN CARD   ESC:BACK");
+    footer(c, "LEFT/RIGHT:OTHER LISTS  OK:OPEN CARD  ESC:BACK");
     c.scanlines();
 }
 
 void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* k) {
     if (!k) k = s.latestFlagged();
     if (!k) { c.clear(BG); c.textCenter(Canvas::W / 2, 76, "ALL CLEAR", GREEN, 2); c.scanlines(); return; }
-    const bool attack = severityOf(k->type) == Severity::ATTACK;
-    const Rgb fg = attack ? RED : AMBER, bg = attack ? REDBG : AMBERBG;
+    const Severity sv = severityOf(k->type);
+    const bool attack = sv == Severity::ATTACK, plain = sv == Severity::ORDINARY;   // plain: an ordinary device, opened from a list
+    const Rgb fg = attack ? RED : plain ? GREEN : AMBER, bg = attack ? REDBG : plain ? PANEL : AMBERBG;
     c.clear(bg);
     c.fillRect(0, 0, Canvas::W, 24, fg);
-    c.textCenter(Canvas::W / 2, 4, fmt("!! %s NEARBY !!", shortKind(k->type)), bg, 2);
+    c.textCenter(Canvas::W / 2, 4, plain ? fmt("%s DEVICE", kindOf(*k)) : fmt("!! %s NEARBY !!", shortKind(k->type)), bg, 2);
     c.rect(0, 0, Canvas::W, Canvas::H, fg); c.rect(1, 1, Canvas::W - 2, Canvas::H - 2, fg);
 
     const int x = 10, xr = Canvas::W - 10;
     auto row = [&](int y, const char* label, const std::string& v) {
         c.text(x, y, label, fg, 2); c.textRight(xr, y, clip(v, 18), fg, 2);
     };
-    row(32, "TYPE", detectionTypeName(k->type));
+    row(32, "TYPE", plain ? "NOT FLAGGED" : detectionTypeName(k->type));
     if (k->type == DetectionType::DRONE && k->rid.haveBasic) row(51, "SERIAL", clip(k->rid.serial, 16));
+    else if (plain) row(51, k->name.empty() ? "ADDR" : "NAME", upper(titleOf(*k)));
     else row(51, "MATCH", upper(k->label));
     if (k->type == DetectionType::DRONE && k->rid.haveLoc) row(70, "ALTITUDE", fmt("%d M", (int)std::lround(k->rid.altM)));
     else row(70, "SEEN", fmt("%u TIME%s", k->seen, k->seen == 1 ? "" : "S"));
     const char* conf = k->conf == Confidence::HIGH_CONF ? "SURE" : k->conf == Confidence::MED_CONF ? "LIKELY" : "MAYBE";
-    row(89, "CONFIDENCE", conf);
+    if (plain) row(89, "LAST HEARD", clockAt(u, k->lastMs)); else row(89, "CONFIDENCE", conf);
 
     c.text(x, 112, "SIGNAL", fg, 2);
     int lit = (100 + (int)k->rssi) / 6; if (lit < 0) lit = 0; if (lit > 10) lit = 10;   // -100 dBm = 0, -40 = 10
@@ -167,8 +168,10 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     }
     c.textRight(xr, 112, fmt("%d", (int)k->rssi), fg, 2);
     if (!u.notice.empty()) c.textCenter(Canvas::W / 2, 134, u.notice, fg, 2);
+    else if (k->ignored) c.textCenter(Canvas::W / 2, 138, "ON YOUR IGNORE LIST", fg, 1);
     else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
-    footer(c, k->watched ? "H:HUNT W:UNWATCH I:IGNORE M:INFO ESC:CLOSE" : "H:HUNT  W:WATCH  I:IGNORE  M:INFO  ESC:CLOSE", fg, fg);
+    footer(c, k->ignored ? "H:HUNT  I:STOP IGNORING  M:INFO  ESC:CLOSE"
+            : k->watched ? "H:HUNT W:UNWATCH I:IGNORE M:INFO ESC:CLOSE" : "H:HUNT  W:WATCH  I:IGNORE  M:INFO  ESC:CLOSE", fg, fg);
     c.scanlines();
 }
 
@@ -210,11 +213,14 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
     c.clear(BG);
     if (!k) { header(c, "INFO", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:BACK"); c.scanlines(); return; }
     const char* conf = k->conf == Confidence::HIGH_CONF ? "SURE" : k->conf == Confidence::MED_CONF ? "LIKELY" : "MAYBE";
-    header(c, shortKind(k->type), conf, severityOf(k->type) == Severity::ATTACK ? RED : AMBER);
+    const bool plain = k->type == DetectionType::UNKNOWN;
+    header(c, kindOf(*k), plain ? "" : conf, severityOf(k->type) == Severity::ATTACK ? RED : plain ? GREEN : AMBER);
     int y = 27;
-    for (const std::string& line : wrap(explainType(k->type), 51)) { if (y > 92) break; c.text(6, y, line, GREEN, 1); y += 10; }
+    const char* what = plain ? "An ordinary device. Nothing about it matches a known tracker, camera, drone or attack tool. "
+                               "You can still hunt it by signal, watch for it coming back, or ignore it." : explainType(k->type);
+    for (const std::string& line : wrap(what, 51)) { if (y > 92) break; c.text(6, y, line, GREEN, 1); y += 10; }
     c.hline(6, 100, Canvas::W - 12, DIM);
-    c.text(6, 105, "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
+    c.text(6, 105, plain ? "NAME: " + clip(upper(k->name.empty() ? "NONE GIVEN" : k->name), 44) : "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
     c.text(6, 116, fmt("SEEN: %u TIME%s   FIRST %s   LAST %s", k->seen, k->seen == 1 ? "" : "S",
                        clockAt(u, k->firstMs).c_str(), clockAt(u, k->lastMs).c_str()), SOFT, 1);
     c.text(6, 127, std::string("ADDR: ") + macStr(k->mac) + (k->radio == Radio::BLE ? "  BLUETOOTH" : "  WI-FI"), SOFT, 1);

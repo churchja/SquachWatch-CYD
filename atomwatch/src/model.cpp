@@ -162,12 +162,39 @@ void ContactStore::setWatched(Radio r, const uint8_t* mac, bool on, const std::s
 void ContactStore::clearIgnored() { ignored_.clear(); for (Contact& c : contacts_) c.ignored = false; }
 void ContactStore::clearWatched() { watched_.clear(); for (Contact& c : contacts_) c.watched = false; }
 
+// The name a device gives itself, if it gives one.
+static std::string nameIn(const Observation& o) {
+    if (o.radio == Radio::WIFI) return o.ssid;
+    const std::vector<uint8_t>& p = o.payload;
+    for (size_t i = 0; i + 1 < p.size(); ) {
+        const size_t len = p[i];
+        if (len == 0 || i + 1 + len > p.size()) break;
+        if (p[i + 1] == 0x08 || p[i + 1] == 0x09) {
+            std::string n;
+            for (size_t j = i + 2; j < i + 1 + len; j++) n += (p[j] >= 32 && p[j] < 127) ? (char)p[j] : '?';
+            return n;
+        }
+        i += 1 + len;
+    }
+    return "";
+}
+
+const char* kindOf(const Contact& k) {
+    return k.type != DetectionType::UNKNOWN ? shortKind(k.type) : k.radio == Radio::BLE ? "BLUETOOTH" : "WI-FI";
+}
+std::string titleOf(const Contact& k) {
+    if (k.type != DetectionType::UNKNOWN && !k.label.empty()) return k.label;
+    return k.name.empty() ? macStr(k.mac) : k.name;
+}
+
 Heard ContactStore::ingest(const Observation& o) {
     const Verdict v = classify(o);
+    const std::string heardName = nameIn(o);
     for (Contact& c : contacts_) {
         if (c.radio != o.radio || std::memcmp(c.mac, o.mac, 6) != 0) continue;
         const uint32_t gap = o.tMs - c.lastMs;
         c.rssi = o.rssi; c.lastMs = o.tMs; c.seen++;
+        if (!heardName.empty()) c.name = heardName;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
@@ -181,7 +208,7 @@ Heard ContactStore::ingest(const Observation& o) {
     Contact c;
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
-    c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1;
+    c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName;
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);
     mergeRid(c, o);

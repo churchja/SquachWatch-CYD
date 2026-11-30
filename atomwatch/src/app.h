@@ -14,6 +14,8 @@
 class App {
 public:
     enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, CONFIRM_EXIT };
+    // The log screen shows one of three lists; left and right step between them.
+    enum class List { FLAGGED, ALL, IGNORED };
 
     // What the app asks of the outside world. Any may be left empty.
     struct Hooks {
@@ -32,11 +34,16 @@ public:
 
     Screen screen() const { return screen_; }
     static const char* name(Screen s);
+    List list() const { return list_; }
+    static const char* name(List l);
     UiCtx ui;                                           // the caller sets status, battery and clock
 
 private:
     const Contact* opened() const { return haveOpened_ ? store_.find(openedRadio_, openedMac_) : nullptr; }
     void open(const Contact& k, Screen back, uint32_t untilMs);
+    std::vector<const Contact*> rows() const;           // what the showing list holds, in order
+    void showList(List l);
+    void follow(const std::vector<const Contact*>& r);  // remember which device the highlight is on
     std::vector<std::pair<std::string, std::string>> settingsRows() const;
     uint32_t alertEnd(uint32_t nowMs) const { return cfg_.alertSeconds ? nowMs + (uint32_t)cfg_.alertSeconds * 1000u : 0; }
 
@@ -47,4 +54,6 @@ private:
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0;
+    List list_ = List::FLAGGED;
+    bool haveSel_ = false; uint8_t selMac_[6] = {0}; Radio selRadio_ = Radio::BLE;   // the highlighted device, so it stays put as the list reorders
 };
