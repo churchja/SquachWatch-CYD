@@ -288,7 +288,7 @@ void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::strin
     for (int i = 0; i < shown && top + i < n; i++) {
         const int y = y0 + i * rowH;
         Rgb fg = GREEN, val = AMBER;
-        if (top + i == selected) { c.fillRect(0, y - 2, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }
+        if (top + i == selected) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }
         c.text(6, y, rows[top + i].first, fg, 2);
         c.textRight(Canvas::W - 6, y, rows[top + i].second, val, 2);
     }

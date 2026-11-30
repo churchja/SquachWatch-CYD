@@ -7,6 +7,6 @@ info 320x170 2b2a116e
 device 320x170 7b62f91a
 beacon 320x170 98976c51
 beaconinfo 320x170 9e885de4
-name 320x170 7dece0f2
-settings 320x170 7321f824
+name 320x170 72ce809e
+settings 320x170 c14ca024
 confirm 320x170 c040a4be

@@ -53,7 +53,7 @@ script and prints where each key press lands; it is part of `make test`.
 | --- | --- | --- |
 | ALERTS | ON, OFF | Off: nothing takes over the screen; contacts still go to the log |
 | SOUND | ON, OFF | Off: no clicks, alert sounds or hunt ticks |
-| SCREEN | AMBER, GREEN | The one colour every screen is drawn in |
+| SCREEN | GREEN+AMBER, GREEN, AMBER | Green instruments with amber menus and alerts, or everything in one colour |
 | QUIET FOR | OFF, 30 MIN, 60 MIN, 240 MIN | Holds every alert for that long, then switches itself back off. The home screen counts it down. Not kept across a restart |
 | ALERT FILTER | ALL, LIKELY+, SURE ONLY | The lowest confidence allowed to take over the screen. Lower ones still go to the lists and the log. A watched device always gets through |
 | TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Smart speakers start off; everything else, retail beacons included, starts on |
@@ -332,11 +332,19 @@ next reboot will usually name it.
 ## Look
 
 Each screen is drawn in one phosphor colour on a near-black of the same colour,
-in four strengths: amber `#FFB641` by default, or green `#1AFF80` (Settings,
-SCREEN). Red is kept for warnings: an attack, a spam flood. Lists carry a strip
-of tabs with the showing one inverted, a selected row is a solid block with dark
-text, values sit at the end of dotted leaders, and bars are built from blocks.
+in four strengths. By default the instrument screens are green (`#1AFF80`): the
+boot screen, the radar, the lists, the hunt meter and the card of an ordinary
+device. The screens that ask for attention or a decision are amber (`#FFB641`):
+an alert card and its info page, the settings and their sub-lists, typing, and
+the exit question. Red is kept for warnings: an attack, a spam flood. Settings,
+SCREEN switches between that mix, all green, and all amber.
 
-The typeface is the 5x7 bitmap font from the original project's simulator, not
-Monofonto, and the scanline effect is off because it cut through the letters on
-a panel this small.
+Lists carry a strip of tabs with the showing one inverted, a selected row is a
+solid block with dark text, values sit at the end of dotted leaders, and bars
+are built from blocks.
+
+The typeface is **Share Tech Mono** by Carrois Type Design, under the SIL Open
+Font License 1.1 (`fonts/OFL.txt`). It is drawn ahead of time at the four sizes
+the screens use by `fonts/make_font.py`, which writes `src/font_data.h`; the
+device needs neither the font file nor Python. The scanline effect is off
+because it cut through the letters on a panel this small.
