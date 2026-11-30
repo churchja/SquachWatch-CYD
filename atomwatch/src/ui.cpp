@@ -115,7 +115,7 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
     c.clear(BG);
     header(c, "< " + title + " >", f.empty() ? std::string() : fmt(u.listHeld ? "HELD %d OF %u" : "%d OF %u", u.selected + 1, (unsigned)f.size()));
     c.text(6, 25, "TIME", SOFT, 1); c.text(78, 25, "KIND", SOFT, 1);
-    c.text(198, 25, "WHAT", SOFT, 1); c.textRight(Canvas::W - 16, 25, "SIG", SOFT, 1);
+    c.text(193, 25, "WHAT", SOFT, 1); c.textRight(Canvas::W - 16, 25, "SIG", SOFT, 1);
     const int rows = 6, rowH = 19, y0 = 36;
     for (int i = 0; i < rows && u.logTop + i < (int)f.size(); i++) {
         const Contact& k = *f[u.logTop + i];
@@ -126,8 +126,8 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
         if (sel) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; kindCol = BG; }
         c.text(6, y, clockAt(u, k.lastMs), fg, 2);
         c.text(78, y, clip(kindOf(k), 9), kindCol, 2);
-        if (k.watched) c.text(190, y + 4, "W", fg, 1);
-        c.text(198, y + 4, clip(upper(titleOf(k)), 13), fg, 1);
+        if (k.watched) c.text(186, y + 4, "W", fg, 1);
+        c.text(193, y + 4, clip(upper(titleOf(k)), 13), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
     if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : title == "WI-FI" ? "NO WI-FI HEARD YET" : title == "BLUETOOTH" ? "NO BLUETOOTH HEARD YET" : title == "BEACONS" ? "NO BEACONS HEARD YET" : "NO DEVICES NEARBY", SOFT, 2);
