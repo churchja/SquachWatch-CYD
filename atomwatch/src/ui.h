@@ -19,6 +19,7 @@ struct UiCtx {
     int      cardPos = 0, cardCount = 0; // "2 of 8" on a card, when there are others to step to
     int      spamCount = 0;              // fake tags in a spam flood under way, 0 when there is none
     int      quietLeftMin = 0;           // minutes of QUIET FOR remaining, 0 when alerts are live
+    std::string huntOffer;               // hunt screen: "A NEW IPHONE? APPEARED AT -61" when the hunted one went quiet
     std::string notice;                 // a short line shown on the alert card, e.g. "IGNORED"
 };
 

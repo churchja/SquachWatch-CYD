@@ -275,3 +275,16 @@ address to tell rows apart:
 The question marks are meant. These are the same rules the original project
 uses, they are guesses, and they never flag anything: a labelled device is still
 an ordinary one. Its card and info page say "looks like", not "is".
+
+## Following a phone whose address changes
+
+A phone changes its Bluetooth address every quarter of an hour or so. If the
+device you are hunting goes quiet for 20 seconds and a new unnamed device of the
+same guessed kind turns up at a similar strength, the hunt screen asks whether
+to follow that one. `OK` switches the hunt to it; any other key says no, and
+that device is not offered again during this hunt.
+
+It is a guess from timing and signal strength, not a match: in a crowd the new
+device may be someone else's. It applies only on the hunt screen and only to
+unnamed devices with a guessed kind. The watch list, the ignore list and the
+log all stay tied to the one address they were given.

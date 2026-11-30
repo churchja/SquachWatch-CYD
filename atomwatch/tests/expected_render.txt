@@ -2,7 +2,7 @@ boot 320x170 0d33903c
 home 320x170 097dd79c
 log 320x170 79dfdced
 alert 320x170 5508944e
-hunt 320x170 c75afbe4
+hunt 320x170 6591b74c
 info 320x170 c2b4720b
 device 320x170 eb4c9fde
 beacon 320x170 6166b64a

@@ -1,5 +1,6 @@
 #include "app.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 const char* App::name(Screen s) {
@@ -45,6 +46,26 @@ std::vector<const Contact*> App::cardRows() const {
     v.clear();
     for (const Contact& c : store_.all()) if (cur && c.ignored == cur->ignored) v.push_back(&c);
     return v;
+}
+
+// The most likely new address of a hunted device that has gone quiet: an unnamed Bluetooth device
+// with the same guessed kind, first heard around or after the old one's last advert, at a similar
+// strength. Only ordinary devices with a guessed kind qualify: this is for phones, whose addresses
+// change every quarter of an hour or so.
+const Contact* App::successor(const Contact& gone) const {
+    if (gone.radio != Radio::BLE || gone.type != DetectionType::UNKNOWN || !gone.looksLike || !gone.name.empty()) return nullptr;
+    const Contact* best = nullptr; int bestGap = 16;                    // within 15 dB of where the old one was
+    for (const Contact& c : store_.all()) {
+        if (&c == &gone || c.radio != Radio::BLE || c.type != DetectionType::UNKNOWN || c.ignored) continue;
+        if (c.looksLike != gone.looksLike || !c.name.empty()) continue;
+        if (c.firstMs + 5000 < gone.lastMs) continue;                   // it was already around while the old one was talking
+        bool no = false;
+        for (const auto& d : declined_) no |= std::memcmp(d.data(), c.mac, 6) == 0;
+        if (no) continue;
+        const int gap = std::abs((int)c.rssi - (int)huntEma_);
+        if (gap < bestGap) { best = &c; bestGap = gap; }
+    }
+    return best;
 }
 
 void App::showList(List l) { list_ = l; ui.selected = 0; ui.logTop = 0; haveSel_ = false; screen_ = Screen::LOG; }
@@ -163,6 +184,15 @@ void App::tick(uint32_t nowMs) {
             huntSnap_ = huntEma_; huntSnapAt_ = nowMs;
         }
         ui.huntDbm = (int)(huntEma_ - 0.5);
+        if (nowMs - k->lastMs >= FOLLOW_QUIET_MS) {
+            const Contact* next = successor(*k);
+            offer_ = next != nullptr;
+            if (next) {
+                std::memcpy(offerMac_, next->mac, 6);
+                ui.huntOffer = std::string("A NEW ") + looksLikeName(next->looksLike) + " APPEARED AT " + std::to_string((int)next->rssi) + " dBm";
+            }
+        } else offer_ = false;
+        if (!offer_) ui.huntOffer.clear();
         // Geiger ticks that quicken as the signal strengthens: about one a second far away, five a second close.
         if (nowMs >= nextTick_) {
             double near = (huntEma_ + 95.0) / 55.0; near = near < 0 ? 0 : near > 1 ? 1 : near;      // -95 dBm = 0, -40 dBm = 1
@@ -187,7 +217,7 @@ bool App::key(Key k, uint32_t nowMs, char typed) {
     uint8_t mac[6]; std::memcpy(mac, openedMac_, 6);
     const std::string typedBefore = nameBuf_;
     const bool stay = press(k, nowMs, typed);
-    if (screen_ == Screen::HUNT && was != Screen::HUNT) nextTick_ = nowMs;
+    if (screen_ == Screen::HUNT && was != Screen::HUNT) { nextTick_ = nowMs; declined_.clear(); offer_ = false; ui.huntOffer.clear(); }
     if (screen_ != was) { if (was != Screen::BOOT) sfx(Sfx::CLACK); }
     else if (typedBefore != nameBuf_ || row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
              || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
@@ -327,7 +357,23 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         return true;
     }
 
-    case Screen::HUNT: case Screen::INFO:
+    case Screen::HUNT:
+        if (offer_) {                                   // the follow question is showing: answer it first
+            offer_ = false; ui.huntOffer.clear();
+            const Contact* next = store_.find(Radio::BLE, offerMac_);
+            if (k == Key::OK && next) {
+                open(*next, back_, 0); screen_ = Screen::HUNT;
+                huntEma_ = huntSnap_ = next->rssi; huntHeard_ = next->lastMs; huntSnapAt_ = nowMs;
+                ui.huntDbm = next->rssi; ui.huntTrend = 0;
+            } else {                                    // no: do not offer that one again in this hunt
+                std::array<uint8_t, 6> d; std::memcpy(d.data(), offerMac_, 6); declined_.push_back(d);
+            }
+            return true;
+        }
+        screen_ = Screen::ALERT; alertUntil_ = 0;       // any key: back to the card
+        return true;
+
+    case Screen::INFO:
         screen_ = Screen::ALERT; alertUntil_ = 0;       // any key: back to the card
         return true;
 

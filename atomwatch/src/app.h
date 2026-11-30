@@ -3,7 +3,9 @@
 // be driven by a script and checked (see `atomwatch flowtest`).
 // New code for this fork (GPL-3.0-or-later).
 #pragma once
+#include <array>
 #include <functional>
+#include <vector>
 #include <string>
 #include "canvas.h"
 #include "device.h"
@@ -67,6 +69,12 @@ private:
     std::vector<std::pair<std::string, std::string>> mineRows() const;
     std::string nameBuf_;                               // the name being typed for a beacon's owner
     uint32_t quietUntil_ = 0; int quietChoice_ = 0;    // QUIET FOR: every alert held off until this time
+    // Hunting a phone: when it goes quiet and a device of the same kind appears, offer to follow that one.
+    // Hunt screen only, always asked, never applied to the watch list or the log.
+    static constexpr uint32_t FOLLOW_QUIET_MS = 20000;
+    bool offer_ = false; uint8_t offerMac_[6] = {0};
+    std::vector<std::array<uint8_t, 6>> declined_;      // successors already turned down in this hunt
+    const Contact* successor(const Contact& gone) const;
     uint32_t nextTick_ = 0;                             // hunt screen: when the next Geiger tick is due
     void sfx(Sfx s) { if (cfg_.sound && hooks_.sound) hooks_.sound(s); }
     List list_ = List::FLAGGED;

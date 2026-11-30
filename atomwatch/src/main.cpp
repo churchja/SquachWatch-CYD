@@ -299,6 +299,26 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // Hunting a phone whose address changes: it is offered, asked, and can be turned down.
+        ContactStore st; Settings c5; App a5(st, c5, App::Hooks{});
+        uint32_t t = 1;
+        auto phone = [&](int n, int rssi, bool android = false) { Observation o; o.radio = Radio::BLE; o.tMs = t; o.rssi = (int8_t)rssi; o.mac[4] = 0xCD; o.mac[5] = (uint8_t)n;
+            if (android) o.payload = {0x03,0x03,0xF3,0xFE}; else o.payload = {0x02,0x01,0x1A, 0x0A,0xFF,0x4C,0x00,0x10,0x05,0x01,0x18,0xAA,0xBB,0xCC};
+            a5.heard(o, t); a5.tick(t); };
+        auto key = [&](Key k) { t += 200; a5.key(k, t); a5.tick(t); };
+        key(Key::OTHER); phone(1, -60); phone(7, -90);            // the one to hunt, and a far one already around
+        key(Key::OK); key(Key::OK); key(Key::H);                  // all devices, its card, hunt
+        std::printf("follow: hunting -> %s, offer='%s'\n", App::name(a5.screen()), a5.ui.huntOffer.c_str());
+        t += 15000; phone(2, -62); phone(3, -61, true);           // a new iPhone-like device, and an Android (wrong kind)
+        t += 10000; a5.tick(t);
+        std::printf("follow: 25 s of silence -> offer='%s'\n", a5.ui.huntOffer.c_str());
+        key(Key::BACK);                                           // no
+        std::printf("follow: declined -> %s, offer='%s'\n", App::name(a5.screen()), a5.ui.huntOffer.c_str());
+        phone(4, -64); t += 1000; a5.tick(t);
+        std::printf("follow: another appears -> offer='%s'\n", a5.ui.huntOffer.c_str());
+        key(Key::OK); phone(4, -63);
+        std::printf("follow: accepted -> %s, now reading %d dBm, offer='%s'\n", App::name(a5.screen()), a5.ui.huntDbm, a5.ui.huntOffer.c_str());
+    }
     {   // Unnamed Bluetooth devices are labelled with a guess, and a later advert can only raise it.
         ContactStore st;
         auto adv = [&](int n, std::initializer_list<uint8_t> bytes) { Observation o; o.radio = Radio::BLE; o.tMs = 1; o.rssi = -60; o.mac[4] = 0xAB; o.mac[5] = (uint8_t)n; o.payload = bytes; st.ingest(o); };

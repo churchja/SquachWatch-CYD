@@ -211,7 +211,7 @@ static std::vector<std::string> wrap(const std::string& text, size_t width) {
 void drawHunt(Canvas& c, const UiCtx& u, const Contact* k) {
     c.clear(BG);
     if (!k) { header(c, "HUNT", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:STOP"); c.scanlines(); return; }
-    header(c, fmt("HUNT %s", shortKind(k->type)), clip(upper(k->label), 10));
+    header(c, fmt("HUNT %s", kindOf(*k)), clip(upper(titleOf(*k)), 13));
     const uint32_t age = u.nowMs - k->lastMs;
     const bool stale = age > 8000;                     // nothing heard for a while: the reading is old
     const Rgb fg = stale ? DIM : GREEN;
@@ -224,6 +224,13 @@ void drawHunt(Canvas& c, const UiCtx& u, const Contact* k) {
     }
     const char* trend = stale ? "NO SIGNAL" : u.huntTrend > 0 ? "GETTING CLOSER" : u.huntTrend < 0 ? "GETTING FARTHER" : "STEADY";
     c.textCenter(Canvas::W / 2, 130, trend, stale ? AMBER : u.huntTrend > 0 ? AMBER : SOFT, 2);
+    if (!u.huntOffer.empty()) {                        // the hunted device went quiet and a likely successor turned up
+        c.fillRect(8, 98, Canvas::W - 16, 50, BG); c.rect(8, 98, Canvas::W - 16, 50, AMBER);
+        c.textCenter(Canvas::W / 2, 104, "IT WENT QUIET. ITS ADDRESS MAY HAVE CHANGED.", AMBER, 1);
+        c.textCenter(Canvas::W / 2, 118, u.huntOffer, GREEN, 1);
+        c.textCenter(Canvas::W / 2, 132, "A GUESS, NOT A MATCH.  FOLLOW IT?", SOFT, 1);
+        footer(c, "OK:FOLLOW THE NEW ONE      ANY OTHER KEY:NO");
+    } else
     footer(c, fmt("LAST HEARD %u S AGO     ANY KEY:BACK TO CARD", (unsigned)(age / 1000)));
     c.scanlines();
 }
