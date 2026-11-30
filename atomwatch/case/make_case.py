@@ -5,7 +5,7 @@ Two prints, both written as Bambu Studio 3MF projects:
 
     atomwatch_case_tray.3mf   tray with hinge posts and two snap latches
     atomwatch_case_lid.3mf    chamfered lid with an EMPTY 40 mm x 1 mm emblem recess,
-                              plus raised yellow accents (atom logo, two ribs)
+                              plus raised artwork in yellow, black and white (atom logo, winged emblem, bee)
     atomwatch_emblem_blank.3mf  a plain 39.6 mm x 1 mm disc for that recess
 
 The lid hinges on the rear edge. Each hinge is one post on the tray and one
@@ -27,6 +27,8 @@ import uuid
 import zipfile
 
 import numpy as np
+import lid_art
+import manifold3d
 import trimesh
 from shapely import affinity
 from shapely.geometry import MultiPoint, Point, Polygon
@@ -95,6 +97,11 @@ def box(x0, x1, y0, y1, z0, z1):
 
 def extrude(poly, z0, z1):
     m = trimesh.creation.extrude_polygon(poly, z1 - z0)
+    if not m.is_watertight:
+        # Outlines with holes that nearly touch can triangulate with a gap; manifold closes them.
+        rings = [np.array(r.coords[:-1]) for r in [poly.exterior] + list(poly.interiors)]
+        solid = manifold3d.CrossSection(rings, manifold3d.FillRule.EvenOdd).extrude(z1 - z0).to_mesh()
+        m = trimesh.Trimesh(vertices=np.array(solid.vert_properties)[:, :3], faces=np.array(solid.tri_verts))
     m.apply_translation((0, 0, z0))
     return m
 
@@ -187,14 +194,18 @@ def atom_shape():
     return unary_union(parts)
 
 
+ART_H = {"white": 0.4, "yellow": 0.6, "black": 0.8}    # raised height of each colour, mm
+ART_SLOT = {"yellow": 2, "black": 3, "white": 4}
+EMBLEM_C = (74.6, 27.0)
+BEE_C, BEE_LEN = (11.0, 11.2), 18.0
+
+
 def build_accents():
+    """Raised lid artwork, one mesh per filament colour: atom, winged emblem, bee."""
     zt = ZR + LID_T
-    shapes = [atom_shape(), Polygon(rrect(72.4, 75.6, 6.0, 48.0, 1.2)), Polygon(rrect(78.4, 81.6, 6.0, 48.0, 1.2))]
-    meshes = []
-    for s in shapes:
-        for p in (s.geoms if hasattr(s, "geoms") else [s]):
-            meshes.append(extrude(p, zt, zt + ACCENT_H))
-    return trimesh.util.concatenate(meshes)
+    paint = lid_art.atom(ATOM_C[0], ATOM_C[1], ATOM_R) + lid_art.emblem(*EMBLEM_C) + lid_art.bee(BEE_C[0], BEE_C[1], BEE_LEN)
+    regions = lid_art.resolve(paint, ART_H)
+    return {c: trimesh.util.concatenate([extrude(p, zt, zt + ART_H[c]) for p in regions[c]]) for c in ("yellow", "black", "white")}
 
 
 # ---- Bambu Studio 3MF -------------------------------------------------------
@@ -281,7 +292,7 @@ def rotate_lid(mesh, degrees):
 
 def report(tray, lid, accents, device_path):
     ok = True
-    for name, m in (("tray", tray), ("lid", lid), ("accents", accents)):
+    for name, m in [("tray", tray), ("lid", lid)] + [("art " + c, m) for c, m in accents.items()]:
         tight = all(b.is_watertight for b in m.split(only_watertight=False))
         ok &= tight
         print("%-8s %6d triangles  size %s mm  volume %8.1f mm3  watertight=%s"
@@ -320,11 +331,13 @@ def main():
     write_bambu_3mf(os.path.join(HERE, "atomwatch_case_tray.3mf"), "ATOMWATCH case tray",
                     [("Tray (blue PLA)", t, 1)],
                     "Tray for the M5Stack CardputerZero. Print as placed, no supports. Slot 1 blue PLA.")
-    l, a = on_bed([lid, accents])
+    l, ay, ab, aw = on_bed([lid, accents["yellow"], accents["black"], accents["white"]])
     write_bambu_3mf(os.path.join(HERE, "atomwatch_case_lid.3mf"), "ATOMWATCH case lid",
-                    [("Lid (blue PLA)", l, 1), ("Atom logo and ribs (yellow PLA)", a, 2)],
-                    "Hinged lid with a 40 mm x 1 mm badge recess. Print as placed, underside down, no supports. "
-                    "Slot 1 blue PLA, slot 2 yellow PLA. The badge prints separately and drops into the recess.")
+                    [("Lid (blue PLA)", l, 1), ("Artwork, yellow (PLA)", ay, ART_SLOT["yellow"]),
+                     ("Artwork, black (matte PLA)", ab, ART_SLOT["black"]), ("Artwork, white (PLA)", aw, ART_SLOT["white"])],
+                    "Hinged lid with a 40 mm x 1 mm badge recess and raised artwork: atom logo, winged emblem, bee. "
+                    "Print as placed, underside down, no supports. Slot 1 blue PLA, 2 yellow PLA, 3 black matte PLA, "
+                    "4 white PLA. The badge prints separately and drops into the recess.")
     blank = cyl_z(0.0, 0.0, EMBLEM_R, 0.0, RECESS_DEPTH)
     write_bambu_3mf(os.path.join(HERE, "atomwatch_emblem_blank.3mf"), "ATOMWATCH emblem blank",
                     [("Emblem blank (39.6 x 1.0 mm)", blank, 1)],
@@ -332,7 +345,7 @@ def main():
                     "Build any emblem on top of it, or print it as is.")
     if args.stl_dir:
         os.makedirs(args.stl_dir, exist_ok=True)
-        for name, m in (("tray", tray), ("lid", lid), ("accents", accents)):
+        for name, m in [("tray", tray), ("lid", lid)] + [("art_" + c, m) for c, m in accents.items()]:
             m.export(os.path.join(args.stl_dir, name + ".stl"))
     print("wrote atomwatch_case_tray.3mf, atomwatch_case_lid.3mf and atomwatch_emblem_blank.3mf")
     raise SystemExit(0 if ok else 1)

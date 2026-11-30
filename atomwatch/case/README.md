@@ -13,7 +13,7 @@ yet, so treat the first print as a fit test.
 | File | What | Filament slots |
 | --- | --- | --- |
 | `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
-| `atomwatch_case_lid.3mf` | Lid with an empty 40 mm x 1 mm emblem recess, raised atom logo and two ribs | 1 blue PLA, 2 yellow PLA |
+| `atomwatch_case_lid.3mf` | Lid with an empty 40 mm x 1 mm emblem recess and raised artwork: atom logo, winged emblem, bee | 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA |
 | `atomwatch_emblem_blank.3mf` | A plain 39.6 mm x 1.0 mm disc that sits flush in the recess: a base for any emblem | 1 blue PLA |
 | `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
 
@@ -67,3 +67,11 @@ M5Stack's device model falls inside a wall.
   Lite.
 
 Opening positions come from M5Stack's published `CardputerZero.stl`.
+
+## Lid artwork
+
+`lid_art.py` draws the three raised pieces on the lid and `bee_print.svgfrag` is
+the bee's source drawing. The colours never overlap, and each stands at its own
+height above the lid: white 0.4 mm, yellow 0.6 mm, black 0.8 mm. The bee is
+18 mm long, the size at which its thinnest lines are still a full nozzle width.
+The lid needs all four filaments, so expect more colour changes than the tray.
