@@ -43,6 +43,8 @@ WALL = 2.4
 FLOOR = 2.0
 KEY_ROOM = 2.0       # headroom above the shell for the keycaps (TO MEASURE)
 ZR = H + KEY_ROOM    # rim: where tray and lid meet
+SIDE_TOP = H + 0.2   # left and right walls stop here, level with the device's top face, so they do not get in the way of the edge keys
+SIDE_Y1 = 44.0       # ...from the front corners back to here; the rear keeps its full height and holds the device in
 FLANGE = 1.2         # how far the rim band stands proud of the wall
 LID_T = 5.0
 LID_CH = 2.5         # 45 degree chamfer round the top of the lid
@@ -155,6 +157,11 @@ def build_tray():
         openings.append(box(xc - LATCH_HALF - 1, xc - LATCH_HALF, FY0 - 1, 0.0, LATCH_FREE_Z, ZR + 1))
         openings.append(box(xc + LATCH_HALF, xc + LATCH_HALF + 1, FY0 - 1, 0.0, LATCH_FREE_Z, ZR + 1))
     tray = cut(tray, *openings)
+
+    # Lower the left and right walls, front corners included, to the device's top face. A 45 degree
+    # ramp brings each back up to full height toward the rear.
+    low = Polygon([(FY0 - 1, SIDE_TOP), (SIDE_Y1, SIDE_TOP), (SIDE_Y1 + (ZR + 1 - SIDE_TOP), ZR + 1), (FY0 - 1, ZR + 1)])
+    tray = cut(tray, prism_x(low, FX0 - 1, -CLR), prism_x(low, W + CLR, FX1 + 1))
 
     # hinge posts: a buttress up the rear wall with a 45 degree underside, a barrel on top
     post = unary_union([

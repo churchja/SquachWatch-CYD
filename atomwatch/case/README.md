@@ -83,3 +83,15 @@ push-out hole underneath. A dab of glue holds them.
   white 0.4 mm, yellow 0.6 mm, black 0.8 mm above the lid.
 - **Atom**, front-right corner, mirroring the bee. A black base that shows as an
   outline around and between the orbits, with the atom in yellow 0.6 mm above it.
+
+## Side walls level with the keyboard
+
+The tray's left and right walls, front corners included, stop 0.2 mm above the
+device's top face, so the case does not get in the way of the keys along the
+edges. From 44 mm back they ramp up to full height: the rear wall and the two
+rear corners still stand 2 mm above the device and hold it in. The front wall
+between the corners is also still full height, for the latches.
+
+With the lid closed this leaves a slot 1.8 mm tall along each side, between the
+lowered wall and the lid. Filling it would mean rails hanging under the lid,
+and the lid could then no longer print flat without supports.
