@@ -1,25 +1,66 @@
 # ATOMWATCH
 
-A surveillance-device detector for the M5Stack CardputerZero (Raspberry Pi CM0,
-Linux, 320 x 170 screen), built in this fork of
-[SquachWatch-CYD](https://github.com/skizzophrenic/SquachWatch-CYD).
+A surveillance-device detector for the M5Stack CardputerZero, built in this fork
+of [SquachWatch-CYD](https://github.com/skizzophrenic/SquachWatch-CYD) by
+skizzophrenic. It is a new Linux app that reuses SquachWatch's detection core;
+it is not a build of the SquachWatch firmware.
 
-![The four screens, rendered by the app from the test fixture](docs/screens.png)
+![Twelve screens, drawn by the app from its test recording](docs/screens.png)
 
-## Status
+## In one page
 
-| Step | What | State |
-| --- | --- | --- |
-| 1 | Classifier, contact store and the four screens, running on a PC against recorded observations | Done, tested here |
-| 2a | On the device: draw to the LCD framebuffer, read the keypad | Working on a CardputerZero, started from the launcher |
-| 2b | Live Bluetooth scanning, passive, through a raw HCI socket | Working on a CardputerZero |
-| 3a | Live Wi-Fi from ordinary scans on the built-in radio: network names, addresses, and Remote ID in beacons | Working on a CardputerZero (19 access points from 3 scans in the first run) |
-| 3b | Raw Wi-Fi capture with a USB adapter that supports monitor mode: deauth floods, evil twins, Wi-Fi Remote ID | Planned, waiting on the adapter |
+**Why a separate app.** The CardputerZero is a Raspberry Pi CM0 running Debian,
+not an ESP32, so the firmware cannot be flashed to it. ATOMWATCH is a small C++
+program that draws to the LCD framebuffer, reads the keypad, and scans with the
+built-in radios.
 
-The built-in Wi-Fi reports no monitor mode, which is why raw capture needs a
-USB adapter.
+**What comes from SquachWatch, unchanged.** `src/signatures.cpp` (the signature
+tables), `src/remote_id.cpp` (the drone Remote ID decoder) and
+`include/state.h` are compiled in as they are. The guesses for unnamed phones,
+the ring-a-tracker protocol and the type list follow upstream's rules. None of
+the original's artwork, mascot or screens are used.
 
-Not built yet: raw Wi-Fi capture.
+**What is new here.** Everything under `atomwatch/`: the classifier's order of
+checks, the contact store, the screens, raw-HCI Bluetooth scanning, Wi-Fi from
+`iw` scans, sound, storage and the tests.
+
+| It detects | How |
+| --- | --- |
+| Plate readers, body cameras, cameras, doorbells, camera glasses, skimmers, gunshot sensors, trackers, Flipper Zero, smart speakers | SquachWatch's tables |
+| Drone Remote ID | Decoded over Bluetooth; over Wi-Fi only what an ordinary scan carries |
+| Retail iBeacons | UUID, site and unit decoded, a rough distance, owner names you type in |
+| Your own Wi-Fi name patterns | Up to eight, with `*` and `?` |
+| Evil twin | An open network using an encrypted one's name |
+| Floods of fake tracker tags | One warning, then quiet |
+
+| You can | |
+| --- | --- |
+| Hunt a device | A signal meter with Geiger-style ticks that quicken as you close in |
+| Watch, snooze or ignore it | Kept between runs |
+| Ring a tracker | Asks the tag to play its sound |
+| Browse | Six lists: flagged, all, Wi-Fi, Bluetooth, beacons, ignored |
+| Tune the alerts | Quiet time, a confidence filter, per-type switches |
+
+**Not here.** Deauth floods, Pwnagotchi and copied-encryption evil twins need
+raw Wi-Fi capture, which the built-in radio cannot do; that waits on a
+monitor-mode USB adapter. Left out on purpose: the mascot, pets, desk clock and
+alert skins, and features tied to ESP32 boards or missing hardware (OTA
+updates, the squad mesh, LoRa, human sensing, GPS wardriving).
+
+**State.** It runs on a CardputerZero from M5Stack's launcher and passes its 24
+tests there. Beacons, spam floods, evil twin and ring have been tested by script
+more than in the field.
+
+**Build and install,** on the device:
+
+```
+cd atomwatch && make && make test && sudo make install
+```
+
+**Licence.** GPL-3.0-or-later, as upstream. The typeface is Share Tech Mono
+(SIL OFL 1.1, `fonts/OFL.txt`). A printed case is in `case/`.
+
+The rest of this file is the detail.
 
 ## Screens and keys
 
