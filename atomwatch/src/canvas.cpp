@@ -70,6 +70,14 @@ void Canvas::textRight(int xRight, int y, const std::string& s, Rgb c, int scale
 void Canvas::textCenter(int cx, int y, const std::string& s, Rgb c, int scale) {
     text(cx - textW(s, scale) / 2, y, s, c, scale);
 }
+void Canvas::blit2(int x, int y, int w, int h, const uint8_t* bits, const Rgb pal[3]) {
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            const int idx = j * w + i;
+            const uint8_t v = (bits[idx / 4] >> (6 - 2 * (idx % 4))) & 3;
+            if (v) px(x + i, y + j, pal[v - 1]);
+        }
+}
 void Canvas::scanlines() {
     for (int y = 3; y < H; y += 4)
         for (int x = 0; x < W; x++) {

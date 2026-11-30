@@ -1,6 +1,6 @@
 // ATOMWATCH command line. New code for this fork (GPL-3.0-or-later).
 //   atomwatch classify --replay FILE
-//   atomwatch render boot|home|log|alert --replay FILE --out FILE.png [--select N]
+//   atomwatch render boot|home|log|alert|hunt|info --replay FILE --out FILE.png [--select N]
 //   atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys /dev/input/eventN] [--frames N]
 //   atomwatch scan [--seconds N]          print what the Bluetooth scanner hears
 //   atomwatch selftest                    decode a built-in HCI packet
@@ -15,6 +15,7 @@
 #include "ble.h"
 #include "canvas.h"
 #include "device.h"
+#include "lists.h"
 #include "model.h"
 #include "replay.h"
 #include "ui.h"
@@ -24,11 +25,12 @@
 static int usage() {
     std::fprintf(stderr,
         "usage: atomwatch classify --replay FILE\n"
-        "       atomwatch render boot|home|log|alert --replay FILE --out FILE.png [--select N]\n"
+        "       atomwatch render boot|home|log|alert|hunt|info --replay FILE --out FILE.png [--select N]\n"
         "       atomwatch run --live | --replay FILE [--fb /dev/fb_lcd] [--geometry WxHxBPP] [--keys DEV] [--frames N]\n"
         "       atomwatch scan [--seconds N]\n"
         "       atomwatch selftest\n"
-        "       atomwatch iwparse FILE\n");
+        "       atomwatch iwparse FILE\n"
+        "       atomwatch marks | forget          list, or clear, the saved ignore and watch lists\n");
     return 2;
 }
 
@@ -74,13 +76,30 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
 
-    enum class Screen { BOOT, HOME, LOG, ALERT } screen = Screen::BOOT, back = Screen::HOME;
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO } screen = Screen::BOOT, back = Screen::HOME;
     ContactStore store; UiCtx ui; Canvas c;
     ui.status = radios;
     if (live) ui.battery = -1;                       // unknown until the fuel gauge answers; never show a made-up figure
+
+    // Kept between runs, live mode only: the ignore and watch lists and a log of flagged contacts.
+    std::string marksPath, logPath;
+    if (live) {
+        const std::string dir = dataDir();
+        if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists and log are off\n");
+        else {
+            marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv";
+            loadMarks(store, marksPath);
+            std::fprintf(stderr, "atomwatch: %u ignored, %u watched; saving to %s\n",
+                         (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size(), dir.c_str());
+        }
+    }
+    auto saveLists = [&] { if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str()); };
+
     size_t next = 0;
     bool haveOpened = false; uint8_t openedMac[6] = {0}; Radio openedRadio = Radio::BLE;
-    uint32_t alertUntil = 0;
+    auto opened = [&]() -> const Contact* { return haveOpened ? store.find(openedRadio, openedMac) : nullptr; };
+    uint32_t alertUntil = 0, noticeUntil = 0;
+    double huntEma = 0, huntSnap = 0; uint32_t huntHeard = 0, huntSnapAt = 0;
     const int frameMs = 200;
     const uint32_t t0 = monoMs();
     if (live) { const time_t now = time(nullptr); tm lt; localtime_r(&now, &lt); ui.clockMin = lt.tm_hour * 60 + lt.tm_min; }
@@ -91,9 +110,12 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         if (live) { ble.drain(ui.nowMs, heard); wifi.drain(ui.nowMs, heard); }
         else while (next < obs.size() && obs[next].tMs <= ui.nowMs) heard.push_back(obs[next++]);
         for (const Observation& o : heard) {
-            if (!store.ingest(o)) continue;
-            if (screen == Screen::ALERT && ui.nowMs < alertUntil) continue;     // one alert at a time
-            // a new flagged contact: take over the screen for a few seconds
+            const Heard h = store.ingest(o);
+            if (h == Heard::NOTHING) continue;
+            if (!logPath.empty()) if (const Contact* k = store.find(o.radio, o.mac)) appendLog(logPath, *k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back");
+            if (screen == Screen::HUNT || screen == Screen::INFO) continue;     // never pull you off a hunt
+            if (screen == Screen::ALERT && (alertUntil == 0 || ui.nowMs < alertUntil)) continue;   // one alert at a time
+            // a new flagged contact, or a watched one coming back: take over the screen for a few seconds
             if (screen != Screen::ALERT) back = screen == Screen::BOOT ? Screen::HOME : screen;
             std::memcpy(openedMac, o.mac, 6); openedRadio = o.radio; haveOpened = true;
             screen = Screen::ALERT; alertUntil = ui.nowMs + 6000;
@@ -103,13 +125,24 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             const int b = batteryPercent(); if (b >= 0) ui.battery = b;
         }
         if (screen == Screen::ALERT && alertUntil && ui.nowMs >= alertUntil) { screen = back; alertUntil = 0; }
+        if (noticeUntil && ui.nowMs >= noticeUntil) { ui.notice.clear(); noticeUntil = 0; }
+        if (screen == Screen::HUNT) if (const Contact* k = opened()) {
+            if (k->lastMs != huntHeard) { huntHeard = k->lastMs; huntEma = 0.6 * huntEma + 0.4 * k->rssi; }
+            if (ui.nowMs - huntSnapAt >= 2000) {
+                ui.huntTrend = huntEma - huntSnap > 2 ? 1 : huntEma - huntSnap < -2 ? -1 : 0;
+                huntSnap = huntEma; huntSnapAt = ui.nowMs;
+            }
+            ui.huntDbm = (int)(huntEma - 0.5);
+        }
         const int rows = (int)store.flagged().size();
         if (ui.selected >= rows) ui.selected = rows > 0 ? rows - 1 : 0;
         switch (screen) {
             case Screen::BOOT:  drawBoot(c, ui); break;
             case Screen::HOME:  drawHome(c, ui, store); break;
             case Screen::LOG:   drawLog(c, ui, store); break;
-            case Screen::ALERT: drawAlert(c, ui, store, haveOpened ? store.find(openedRadio, openedMac) : nullptr); break;
+            case Screen::ALERT: drawAlert(c, ui, store, opened()); break;
+            case Screen::HUNT:  drawHunt(c, ui, opened()); break;
+            case Screen::INFO:  drawInfo(c, ui, opened()); break;
         }
         fb.show(c);
         const Key k = keys ? kb.poll(frameMs) : (usleep(frameMs * 1000), Key::NONE);
@@ -129,7 +162,28 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             }
             else if (k == Key::BACK || k == Key::L || k == Key::S) screen = Screen::HOME;
         } else if (screen == Screen::ALERT) {
-            screen = back; alertUntil = 0;
+            const Contact* cur = opened();
+            alertUntil = 0;                                 // you touched it: it stays until you leave
+            if (cur && k == Key::H) {
+                huntEma = huntSnap = cur->rssi; huntHeard = cur->lastMs; huntSnapAt = ui.nowMs;
+                ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen = Screen::HUNT;
+            } else if (cur && k == Key::M) {
+                screen = Screen::INFO;
+            } else if (cur && k == Key::W) {
+                const bool on = !cur->watched;
+                store.setWatched(openedRadio, openedMac, on, std::string(shortKind(cur->type)) + " " + cur->label);
+                saveLists();
+                ui.notice = on ? "WATCHING" : "WATCH OFF"; noticeUntil = ui.nowMs + 1500;
+            } else if (cur && k == Key::I) {
+                store.setIgnored(openedRadio, openedMac, true, std::string(shortKind(cur->type)) + " " + cur->label);
+                store.setWatched(openedRadio, openedMac, false);
+                saveLists();
+                haveOpened = false; screen = back;          // it leaves the log and will not alert again
+            } else {
+                screen = back;
+            }
+        } else if (screen == Screen::HUNT || screen == Screen::INFO) {
+            screen = Screen::ALERT;                         // any key: back to the card
         }
     }
     if (maxFrames <= 0) { Canvas blank; blank.clear(Rgb{0, 0, 0}); fb.show(blank); }   // leave the screen dark on exit
@@ -160,7 +214,7 @@ static int runScan(int seconds) {
         adverts += heard.size();
         wifi.drain(monoMs() - t0, heard);
         for (const Observation& o : heard)
-            if (store.ingest(o)) if (const Contact* k = store.find(o.radio, o.mac)) { std::printf("FLAGGED "); printContact(*k); std::fflush(stdout); }
+            if (store.ingest(o) != Heard::NOTHING) if (const Contact* k = store.find(o.radio, o.mac)) { std::printf("FLAGGED "); printContact(*k); std::fflush(stdout); }
         usleep(100000);
     }
     wifi.close();
@@ -185,6 +239,25 @@ static int selfTest() {
     const uint8_t bad[] = {0x04, 0x3E, 0x1F, 0x02, 0x05, 0x00, 0x01};          // claims five reports, holds none
     std::vector<Observation> none;
     std::printf("truncated=%d reports=%u\n", parseHciAdvertising(bad, sizeof bad, 0, none), (unsigned)none.size());
+    // Marks: ignoring hides a flagged device; a watched one alerts again when it comes back.
+    ContactStore st;
+    Observation tile = out[0];
+    const int first = (int)st.ingest(tile);
+    std::printf("first=%d flagged=%u\n", first, st.countFlagged());
+    st.setIgnored(tile.radio, tile.mac, true, "test");
+    tile.tMs = 1000; const int whileIgnored = (int)st.ingest(tile);
+    std::printf("ignored: heard=%d flagged=%u listed=%u\n", whileIgnored, st.countFlagged(), (unsigned)st.flagged().size());
+    st.setIgnored(tile.radio, tile.mac, false);
+    st.setWatched(tile.radio, tile.mac, true, "test");
+    tile.tMs = 2000; const int soon = (int)st.ingest(tile);
+    tile.tMs = 2000 + ContactStore::WATCH_GAP_MS + 1; const int later = (int)st.ingest(tile);
+    std::printf("watched: soon=%d after_gap=%d\n", soon, later);
+    const char* tmp = "tests/out/marks_selftest.txt";
+    st.setIgnored(out[1].radio, out[1].mac, true, "second device");
+    ContactStore st2;
+    const bool saved = saveMarks(st, tmp), loaded = loadMarks(st2, tmp);
+    std::printf("marks: saved=%d loaded=%d ignored=%u watched=%u note=%s\n", saved, loaded, (unsigned)st2.ignoredMarks().size(),
+                (unsigned)st2.watchedMarks().size(), st2.ignoredMarks().empty() ? "-" : st2.ignoredMarks()[0].note.c_str());
     return ok && out.size() == 2 ? 0 : 1;
 }
 
@@ -214,6 +287,23 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "selftest") return selfTest();
+    if (cmd == "marks" || cmd == "forget") {       // show, or clear, the saved ignore and watch lists
+        const std::string dir = dataDir();
+        if (dir.empty()) { std::fprintf(stderr, "atomwatch: no home directory\n"); return 1; }
+        const std::string path = dir + "/marks.txt";
+        ContactStore st; loadMarks(st, path);
+        if (cmd == "forget") {
+            ContactStore empty;
+            if (!saveMarks(empty, path)) { std::fprintf(stderr, "atomwatch: could not write %s\n", path.c_str()); return 1; }
+            std::printf("cleared %u ignored and %u watched from %s\n", (unsigned)st.ignoredMarks().size(), (unsigned)st.watchedMarks().size(), path.c_str());
+            return 0;
+        }
+        std::printf("%s\n", path.c_str());
+        for (const Mark& m : st.ignoredMarks()) std::printf("IGNORE %-4s %s %s\n", m.radio == Radio::BLE ? "BLE" : "WIFI", macStr(m.mac).c_str(), m.note.c_str());
+        for (const Mark& m : st.watchedMarks()) std::printf("WATCH  %-4s %s %s\n", m.radio == Radio::BLE ? "BLE" : "WIFI", macStr(m.mac).c_str(), m.note.c_str());
+        std::printf("%u ignored, %u watched; log at %s/log.csv\n", (unsigned)st.ignoredMarks().size(), (unsigned)st.watchedMarks().size(), dir.c_str());
+        return 0;
+    }
     if (cmd == "iwparse") {
         if (argc < 3) return usage();
         FILE* f = std::fopen(argv[2], "r");
@@ -269,6 +359,8 @@ int main(int argc, char** argv) {
         else if (screen == "home") drawHome(c, ui, store);
         else if (screen == "log") drawLog(c, ui, store);
         else if (screen == "alert") drawAlert(c, ui, store);
+        else if (screen == "hunt") { const Contact* k = store.latestFlagged(); if (k) { ui.huntDbm = k->rssi; ui.huntTrend = 1; } drawHunt(c, ui, k); }
+        else if (screen == "info") drawInfo(c, ui, store.latestFlagged());
         else return usage();
         if (!c.writePng(out)) { std::fprintf(stderr, "atomwatch: cannot write %s\n", out.c_str()); return 1; }
         std::printf("%s %dx%d %08x\n", screen.c_str(), Canvas::W, Canvas::H, c.hash());

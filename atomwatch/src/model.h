@@ -48,12 +48,29 @@ struct Contact {
     uint32_t      firstMs = 0, lastMs = 0;
     uint32_t      seen = 0;
     RemoteId::Info rid;                   // drones only
+    bool          ignored = false;        // on the owner's ignore list: counted, never flagged or alerted
+    bool          watched = false;        // on the watch list: alerts again each time it comes back
 };
+
+// What one observation amounted to.
+enum class Heard : uint8_t { NOTHING, NEW_FLAGGED, WATCH_RETURN };
+
+// A device the owner has marked, kept between runs.
+struct Mark { Radio radio; uint8_t mac[6]; std::string note; };
+
+// A few sentences on what a type of device is, in plain English. This fork's own words.
+const char* explainType(DetectionType t);
 
 class ContactStore {
 public:
-    // Returns true when this observation produced a NEW flagged contact.
-    bool ingest(const Observation& o);
+    Heard ingest(const Observation& o);
+    // Marks. Setting one applies it to the live contact too.
+    void setIgnored(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
+    void setWatched(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
+    const std::vector<Mark>& ignoredMarks() const { return ignored_; }
+    const std::vector<Mark>& watchedMarks() const { return watched_; }
+    // A watched device counts as "back" if it was silent for this long.
+    static constexpr uint32_t WATCH_GAP_MS = 60000;
     const std::vector<Contact>& all() const { return contacts_; }
     // Flagged contacts, newest first.
     std::vector<const Contact*> flagged() const;
@@ -67,6 +84,7 @@ public:
     static constexpr size_t MAX_CONTACTS = 600;
 private:
     std::vector<Contact> contacts_;
+    std::vector<Mark> ignored_, watched_;
 };
 
 std::string macStr(const uint8_t* mac);

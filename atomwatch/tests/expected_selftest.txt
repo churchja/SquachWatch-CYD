@@ -2,3 +2,7 @@ parse=1 reports=2
 01:02:03:04:05:06 rssi=-60 bytes=4 TILE
 11:12:13:14:15:16 rssi=-80 bytes=5 UNKNOWN
 truncated=0 reports=0
+first=1 flagged=1
+ignored: heard=0 flagged=0 listed=0
+watched: soon=0 after_gap=2
+marks: saved=1 loaded=1 ignored=1 watched=1 note=second device

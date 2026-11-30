@@ -37,6 +37,8 @@ public:
     static int textW(const std::string& s, int scale = 1) { return (int)s.size() * 6 * scale; }
     void textRight(int xRight, int y, const std::string& s, Rgb c, int scale = 1);
     void textCenter(int cx, int y, const std::string& s, Rgb c, int scale = 1);
+    // A 2-bit-per-pixel picture: 0 leaves the pixel alone, 1..3 take colours from `pal`.
+    void blit2(int x, int y, int w, int h, const uint8_t* bits, const Rgb pal[3]);
     void scanlines();                 // darken every fourth row
     bool writePng(const std::string& path) const;
     uint32_t hash() const;            // FNV-1a over the pixels, for tests

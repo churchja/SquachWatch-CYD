@@ -1,8 +1,10 @@
 #include "ui.h"
+#include "bee_bitmap.h"
 #include "signatures.h"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <vector>
 
 using namespace Pal;
 
@@ -37,27 +39,10 @@ static void orbit(Canvas& c, int cx, int cy, int rx, int ry, double deg, Rgb col
     }
 }
 
-// The small storybook bee: round head, tapered striped body angled down-left,
-// two leaf wings, curled antennae. About 40 px across.
+// The bee, from this fork's own drawing (see bee_bitmap.h).
 static void bee(Canvas& c, int x, int y) {
-    orbit(c, x + 9, y + 9, 11, 5, 35, GREEN);                 // rear wing
-    orbit(c, x + 19, y + 6, 10, 5, 80, GREEN);                // front wing
-    for (int i = 0; i < 16; i++) {                            // tapered body, tail to shoulder
-        const int r = 3 + i * 5 / 15;
-        c.fillEllipse(x + 4 + i, y + 33 - i, r, r, PANEL);
-    }
-    for (int i = 0; i < 16; i++) {
-        const int r = 3 + i * 5 / 15;
-        c.ellipse(x + 4 + i, y + 33 - i, r, r, (i / 3) % 2 ? GREEN : PANEL);
-    }
-    c.line(x + 1, y + 37, x - 3, y + 41, GREEN);              // stinger
-    c.fillEllipse(x + 28, y + 16, 10, 10, PANEL);             // head
-    c.ellipse(x + 28, y + 16, 10, 10, GREEN);
-    c.fillEllipse(x + 25, y + 16, 1, 2, GREEN);               // eyes
-    c.fillEllipse(x + 32, y + 15, 1, 2, GREEN);
-    c.line(x + 26, y + 21, x + 28, y + 22, GREEN); c.line(x + 28, y + 22, x + 31, y + 21, GREEN);  // smile
-    c.line(x + 25, y + 7, x + 24, y + 1, GREEN);  c.line(x + 24, y + 1, x + 27, y, GREEN);         // antennae
-    c.line(x + 31, y + 7, x + 34, y + 2, GREEN);  c.line(x + 34, y + 2, x + 37, y + 3, GREEN);
+    static const Rgb pal[3] = {BG, PANEL, GREEN};
+    c.blit2(x, y, BEE_W, BEE_H, BEE_BITS, pal);
 }
 
 void drawBoot(Canvas& c, const UiCtx&) {
@@ -69,7 +54,7 @@ void drawBoot(Canvas& c, const UiCtx&) {
     c.fillEllipse(cx + 46, cy, 3, 3, AMBER);
     c.fillEllipse(cx - 23, cy - 40, 3, 3, AMBER);
     c.fillEllipse(cx - 23, cy + 40, 3, 3, AMBER);
-    bee(c, 78, 22);
+    bee(c, 74, 14);
 
     const int x = 132;
     c.text(x, 26, "ATOMWATCH", GREEN, 3);
@@ -140,6 +125,7 @@ void drawLog(Canvas& c, const UiCtx& u, const ContactStore& s) {
         if (sel) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; kindCol = BG; }
         c.text(6, y, clockAt(u, k.lastMs), fg, 2);
         c.text(78, y, clip(shortKind(k.type), 9), kindCol, 2);
+        if (k.watched) c.text(190, y + 4, "W", fg, 1);
         c.text(198, y + 4, clip(upper(k.label), 12), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
@@ -148,7 +134,7 @@ void drawLog(Canvas& c, const UiCtx& u, const ContactStore& s) {
     c.scanlines();
 }
 
-void drawAlert(Canvas& c, const UiCtx&, const ContactStore& s, const Contact* k) {
+void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* k) {
     if (!k) k = s.latestFlagged();
     if (!k) { c.clear(BG); c.textCenter(Canvas::W / 2, 76, "ALL CLEAR", GREEN, 2); c.scanlines(); return; }
     const bool attack = severityOf(k->type) == Severity::ATTACK;
@@ -178,6 +164,62 @@ void drawAlert(Canvas& c, const UiCtx&, const ContactStore& s, const Contact* k)
         else c.rect(bx + i * (bw + gap), 112, bw, 14, fg);
     }
     c.textRight(xr, 112, fmt("%d", (int)k->rssi), fg, 2);
-    footer(c, "H:HUNT  W:WATCH  I:IGNORE  M:MORE INFO", fg, fg);
+    if (!u.notice.empty()) c.textCenter(Canvas::W / 2, 134, u.notice, fg, 2);
+    else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
+    footer(c, k->watched ? "H:HUNT  W:UNWATCH  I:IGNORE  M:MORE INFO" : "H:HUNT  W:WATCH  I:IGNORE  M:MORE INFO", fg, fg);
+    c.scanlines();
+}
+
+// Break text into lines of at most `width` characters, on spaces.
+static std::vector<std::string> wrap(const std::string& text, size_t width) {
+    std::vector<std::string> lines; std::string line, word;
+    auto flushWord = [&] {
+        if (word.empty()) return;
+        if (!line.empty() && line.size() + 1 + word.size() > width) { lines.push_back(line); line.clear(); }
+        line += (line.empty() ? "" : " ") + word; word.clear();
+    };
+    for (char ch : text) { if (ch == ' ') flushWord(); else word += ch; }
+    flushWord();
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
+void drawHunt(Canvas& c, const UiCtx& u, const Contact* k) {
+    c.clear(BG);
+    if (!k) { header(c, "HUNT", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:STOP"); c.scanlines(); return; }
+    header(c, fmt("HUNT %s", shortKind(k->type)), clip(upper(k->label), 10));
+    const uint32_t age = u.nowMs - k->lastMs;
+    const bool stale = age > 8000;                     // nothing heard for a while: the reading is old
+    const Rgb fg = stale ? DIM : GREEN;
+    c.textCenter(Canvas::W / 2, 30, fmt("%d", u.huntDbm), fg, 6);
+    c.textCenter(Canvas::W / 2, 82, "dBm", stale ? DIM : SOFT, 2);
+    int lit = (u.huntDbm + 100) / 3; if (lit < 0) lit = 0; if (lit > 20) lit = 20;     // -100 dBm = 0, -40 = 20
+    for (int i = 0; i < 20; i++) {
+        const int x = 12 + i * 15;
+        if (i < lit) c.fillRect(x, 104, 12, 18, i >= 15 ? AMBER : fg); else c.rect(x, 104, 12, 18, DIM);
+    }
+    const char* trend = stale ? "NO SIGNAL" : u.huntTrend > 0 ? "GETTING CLOSER" : u.huntTrend < 0 ? "GETTING FARTHER" : "STEADY";
+    c.textCenter(Canvas::W / 2, 130, trend, stale ? AMBER : u.huntTrend > 0 ? AMBER : SOFT, 2);
+    footer(c, fmt("LAST HEARD %u S AGO     ESC:STOP", (unsigned)(age / 1000)));
+    c.scanlines();
+}
+
+void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
+    c.clear(BG);
+    if (!k) { header(c, "INFO", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:BACK"); c.scanlines(); return; }
+    const char* conf = k->conf == Confidence::HIGH_CONF ? "SURE" : k->conf == Confidence::MED_CONF ? "LIKELY" : "MAYBE";
+    header(c, shortKind(k->type), conf, severityOf(k->type) == Severity::ATTACK ? RED : AMBER);
+    int y = 27;
+    for (const std::string& line : wrap(explainType(k->type), 51)) { if (y > 92) break; c.text(6, y, line, GREEN, 1); y += 10; }
+    c.hline(6, 100, Canvas::W - 12, DIM);
+    c.text(6, 105, "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
+    c.text(6, 116, fmt("SEEN: %u TIME%s   FIRST %s   LAST %s", k->seen, k->seen == 1 ? "" : "S",
+                       clockAt(u, k->firstMs).c_str(), clockAt(u, k->lastMs).c_str()), SOFT, 1);
+    c.text(6, 127, std::string("ADDR: ") + macStr(k->mac) + (k->radio == Radio::BLE ? "  BLUETOOTH" : "  WI-FI"), SOFT, 1);
+    if (k->type == DetectionType::DRONE && k->rid.haveLoc)
+        c.text(6, 138, fmt("AT:   %.4f, %.4f  %d M UP", k->rid.lat, k->rid.lon, (int)std::lround(k->rid.altM)), AMBER, 1);
+    else if (k->radio == Radio::BLE)
+        c.text(6, 138, "NOTE: BLUETOOTH ADDRESSES CHANGE OVER TIME", DIM, 1);
+    footer(c, "ESC:BACK");
     c.scanlines();
 }

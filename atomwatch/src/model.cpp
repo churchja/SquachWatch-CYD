@@ -138,32 +138,61 @@ static void mergeRid(Contact& c, const Observation& o) {
     else RemoteId::mergeBeacon(o.payload.data(), (uint16_t)o.payload.size(), c.rid, o.tMs);
 }
 
-bool ContactStore::ingest(const Observation& o) {
+static bool marked(const std::vector<Mark>& v, Radio r, const uint8_t* mac) {
+    for (const Mark& m : v) if (m.radio == r && std::memcmp(m.mac, mac, 6) == 0) return true;
+    return false;
+}
+static void setMark(std::vector<Mark>& v, Radio r, const uint8_t* mac, bool on, const std::string& note) {
+    for (auto it = v.begin(); it != v.end(); ++it)
+        if (it->radio == r && std::memcmp(it->mac, mac, 6) == 0) { if (!on) v.erase(it); return; }
+    if (!on) return;
+    Mark m; m.radio = r; std::memcpy(m.mac, mac, 6); m.note = note;
+    v.push_back(m);
+}
+
+void ContactStore::setIgnored(Radio r, const uint8_t* mac, bool on, const std::string& note) {
+    setMark(ignored_, r, mac, on, note);
+    for (Contact& c : contacts_) if (c.radio == r && std::memcmp(c.mac, mac, 6) == 0) c.ignored = on;
+}
+void ContactStore::setWatched(Radio r, const uint8_t* mac, bool on, const std::string& note) {
+    setMark(watched_, r, mac, on, note);
+    for (Contact& c : contacts_) if (c.radio == r && std::memcmp(c.mac, mac, 6) == 0) c.watched = on;
+}
+
+Heard ContactStore::ingest(const Observation& o) {
     const Verdict v = classify(o);
     for (Contact& c : contacts_) {
         if (c.radio != o.radio || std::memcmp(c.mac, o.mac, 6) != 0) continue;
+        const uint32_t gap = o.tMs - c.lastMs;
         c.rssi = o.rssi; c.lastMs = o.tMs; c.seen++;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
         mergeRid(c, o);
-        return promoted;
+        if (c.ignored) return Heard::NOTHING;
+        if (promoted) return Heard::NEW_FLAGGED;
+        if (c.watched && gap > WATCH_GAP_MS) return Heard::WATCH_RETURN;
+        return Heard::NOTHING;
     }
     Contact c;
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1;
+    c.ignored = marked(ignored_, o.radio, o.mac);
+    c.watched = marked(watched_, o.radio, o.mac);
     mergeRid(c, o);
     if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
         auto victim = contacts_.end();
         for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
-            if (it->type == DetectionType::UNKNOWN && (victim == contacts_.end() || it->lastMs < victim->lastMs)) victim = it;
-        if (victim == contacts_.end()) return false; // every slot holds a flagged contact; keep them
+            if (it->type == DetectionType::UNKNOWN && !it->watched && (victim == contacts_.end() || it->lastMs < victim->lastMs)) victim = it;
+        if (victim == contacts_.end()) return Heard::NOTHING;   // every slot holds a flagged contact; keep them
         contacts_.erase(victim);
     }
     contacts_.push_back(c);
-    return v.type != DetectionType::UNKNOWN;
+    if (c.ignored) return Heard::NOTHING;
+    if (c.watched) return Heard::WATCH_RETURN;       // a watched device, first heard this run
+    return v.type != DetectionType::UNKNOWN ? Heard::NEW_FLAGGED : Heard::NOTHING;
 }
 
 const Contact* ContactStore::find(Radio r, const uint8_t* mac) const {
@@ -173,12 +202,12 @@ const Contact* ContactStore::find(Radio r, const uint8_t* mac) const {
 
 void ContactStore::prune(uint32_t nowMs, uint32_t ageMs) {
     contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(), [&](const Contact& c) {
-        return c.type == DetectionType::UNKNOWN && nowMs - c.lastMs > ageMs; }), contacts_.end());
+        return c.type == DetectionType::UNKNOWN && !c.watched && nowMs - c.lastMs > ageMs; }), contacts_.end());
 }
 
 std::vector<const Contact*> ContactStore::flagged() const {
     std::vector<const Contact*> out;
-    for (const Contact& c : contacts_) if (c.type != DetectionType::UNKNOWN) out.push_back(&c);
+    for (const Contact& c : contacts_) if (c.type != DetectionType::UNKNOWN && !c.ignored) out.push_back(&c);
     std::stable_sort(out.begin(), out.end(), [](const Contact* a, const Contact* b) { return a->lastMs > b->lastMs; });
     return out;
 }
@@ -193,5 +222,40 @@ unsigned ContactStore::countType(DetectionType t) const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type == t; return n;
 }
 unsigned ContactStore::countFlagged() const {
-    unsigned n = 0; for (const Contact& c : contacts_) n += c.type != DetectionType::UNKNOWN; return n;
+    unsigned n = 0; for (const Contact& c : contacts_) n += c.type != DetectionType::UNKNOWN && !c.ignored; return n;
+}
+
+const char* explainType(DetectionType t) {
+    switch (t) {
+        case DetectionType::AIRTAG:
+            return "A device on Apple's Find My network: an AirTag, or an iPhone, Mac or set of AirPods that is away from its owner. "
+                   "One that stays near you and moves when you move may be tracking you. Most are just a neighbour's things.";
+        case DetectionType::SAMSUNG_TAG: case DetectionType::GOOGLE_TAG: case DetectionType::TILE:
+            return "A Bluetooth tracker tag, the kind clipped to keys and bags. "
+                   "One that stays near you and moves when you move may be tracking you.";
+        case DetectionType::FLOCK: case DetectionType::ALPR:
+            return "An automatic licence plate reader. It photographs passing vehicles and records each plate with the time and place.";
+        case DetectionType::AXON:
+            return "Police body camera equipment, or kit from the same maker, broadcasting nearby.";
+        case DetectionType::META:
+            return "Camera glasses, or another device from the same maker. The wearer can record video and sound without it being obvious.";
+        case DetectionType::SKIMMER:
+            return "A Bluetooth serial module of the kind hidden inside card skimmers on fuel pumps and cash machines. "
+                   "The same module is common in hobby electronics, so where you are matters.";
+        case DetectionType::RAVEN:
+            return "A gunshot detection sensor: a set of microphones that listens to the street.";
+        case DetectionType::DRONE:
+            return "A drone broadcasting Remote ID, the identity signal aviation rules require. "
+                   "The broadcast carries its serial number and, when it has a fix, its position and its pilot's.";
+        case DetectionType::CAMERA: case DetectionType::RING:
+            return "A network camera or video doorbell, recognised by its maker's address block.";
+        case DetectionType::HACKER:
+            return "Wireless audit or attack hardware, recognised by a signature it broadcasts about itself.";
+        case DetectionType::IBEACON:
+            return "A proximity beacon, used by shops and venues to tell apps where a phone is.";
+        case DetectionType::LISTENER:
+            return "A smart speaker with microphones.";
+        default:
+            return "A device matching one of the detector's signatures.";
+    }
 }

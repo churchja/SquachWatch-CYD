@@ -11,6 +11,9 @@ struct UiCtx {
     uint32_t nowMs = 0;                 // replay time of "now"
     int      selected = 0;              // highlighted log row
     std::string status = "LISTENING";   // one line on the home screen: which radios are working
+    int      huntDbm = 0;               // smoothed signal of the hunted device
+    int      huntTrend = 0;             // +1 getting closer, -1 getting farther, 0 steady
+    std::string notice;                 // a short line shown on the alert card, e.g. "IGNORED"
 };
 
 void drawBoot (Canvas& c, const UiCtx& u);
@@ -18,3 +21,7 @@ void drawHome (Canvas& c, const UiCtx& u, const ContactStore& s);
 void drawLog  (Canvas& c, const UiCtx& u, const ContactStore& s);
 // Draws the alert card for `k`; pass nullptr to show the newest flagged contact.
 void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* k = nullptr);
+// A large signal meter for walking toward one device.
+void drawHunt (Canvas& c, const UiCtx& u, const Contact* k);
+// What the device is, why it was flagged, and what is known about it.
+void drawInfo (Canvas& c, const UiCtx& u, const Contact* k);
