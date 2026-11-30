@@ -13,9 +13,10 @@ yet, so treat the first print as a fit test.
 | File | What | Filament slots |
 | --- | --- | --- |
 | `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
-| `atomwatch_case_lid.3mf` | Lid with the atom logo and winged emblem set flush into the top, an empty 40 mm x 1 mm emblem recess, and a bee-shaped pocket | 1 blue PLA, 2 yellow PLA, 3 black matte PLA |
+| `atomwatch_case_lid.3mf` | Lid, one colour, with three 1 mm pockets: the 40 mm round emblem, the bee (front left) and the atom (front right) | 1 blue PLA |
 | `atomwatch_bee_insert.3mf` | The bee, 18 mm, printed on its own: drops into the lid pocket and stands up to 0.8 mm proud | 2 yellow PLA, 3 black matte PLA, 4 white PLA |
-| `atomwatch_lid_and_bee.3mf` | The lid and the bee insert together on one plate, for a single print | 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA |
+| `atomwatch_atom_insert.3mf` | The atom logo, printed on its own: yellow raised 0.6 mm on a black base that shows as its outline | 2 yellow PLA, 3 black matte PLA |
+| `atomwatch_inserts.3mf` | The bee and the atom together on one small plate | 2 yellow PLA, 3 black matte PLA, 4 white PLA |
 | `atomwatch_emblem_blank.3mf` | A plain 39.6 mm x 1.0 mm disc that sits flush in the recess: a base for any emblem | 1 blue PLA |
 | `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
 
@@ -73,11 +74,11 @@ Opening positions come from M5Stack's published `CardputerZero.stl`.
 ## Lid artwork
 
 `lid_art.py` draws the artwork and `bee_print.svgfrag` is the bee's source drawing.
+The lid itself is plain blue. Both pieces of artwork are separate prints that drop
+into 1 mm pockets with 0.15 mm of room all round, and each pocket has a small
+push-out hole underneath. A dab of glue holds them.
 
-- **Atom logo and winged emblem** are part of the lid print, as colour 0.6 mm
-  deep in the top face. Nothing stands above the lid, so it prints without
-  supports; the colour changes happen only in the last three layers.
-- **Bee** is a separate print. Its 1 mm black base fills a bee-shaped pocket in
-  the lid's front-left corner with 0.15 mm of room all round, and the drawing
-  stands on top: white 0.4 mm, yellow 0.6 mm, black 0.8 mm. A dab of glue holds
-  it; a small hole under the pocket lets you push it back out.
+- **Bee**, front-left corner, 18 mm. A black base with the drawing on top:
+  white 0.4 mm, yellow 0.6 mm, black 0.8 mm above the lid.
+- **Atom**, front-right corner, mirroring the bee. A black base that shows as an
+  outline around and between the orbits, with the atom in yellow 0.6 mm above it.
