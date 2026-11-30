@@ -1,0 +1,51 @@
+BSS 02:00:00:00:10:01(on wlan0)
+	last seen: 100.000s [boottime]
+	freq: 2437.0
+	beacon interval: 100 TUs
+	capability: ESS Privacy (0x0411)
+	signal: -52.00 dBm
+	last seen: 0 ms ago
+	SSID: HomeNet
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+	DS Parameter set: channel 6
+	Vendor specific: OUI 00:50:f2, data: 02 01 01 00
+BSS 02:00:00:00:10:02(on wlan0)
+	last seen: 100.000s [boottime]
+	freq: 2462
+	beacon interval: 100 TUs
+	capability: ESS Privacy (0x0411)
+	signal: -71.00 dBm
+	last seen: 0 ms ago
+	SSID: flock-A1B2C3
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+	DS Parameter set: channel 11
+BSS 02:00:00:00:10:03(on wlan0)
+	last seen: 100.000s [boottime]
+	freq: 5180.0
+	beacon interval: 100 TUs
+	capability: ESS Privacy (0x0411)
+	signal: -80.00 dBm
+	last seen: 0 ms ago
+	SSID: \x00\x00\x00\x00
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+BSS 02:00:00:00:10:04(on wlan0)
+	last seen: 100.000s [boottime]
+	freq: 2437.0
+	beacon interval: 100 TUs
+	capability: ESS Privacy (0x0411)
+	signal: -64.00 dBm
+	last seen: 0 ms ago
+	SSID: 
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+	Vendor specific: OUI fa:0b:bc, data: 0d 00 f2 19 01 02 12 41 54 4f 4d 54 45 53 54 30 30 30 31 00 00 00 00 00 00 00 00 00 00 00
+BSS 02:00:00:00:10:05(on wlan0)
+	last seen: 100.000s [boottime]
+	freq: 2412.0
+	beacon interval: 100 TUs
+	capability: ESS (0x0401)
+	signal: -58.00 dBm
+	last seen: 0 ms ago
+	SSID: HomeNet
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+BSS not-an-address
+	SSID: junk

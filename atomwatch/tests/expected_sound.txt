@@ -1,0 +1,5 @@
+click 1920 samples audible
+clack 5760 samples audible
+tick 1920 samples audible
+alert 60000 samples audible
+danger 72000 samples audible

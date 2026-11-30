@@ -1,0 +1,112 @@
+start                              -> BOOT             flagged=0 row=0
+devices heard during boot          -> BOOT             flagged=11 row=0
+30 s later, still no key           -> BOOT             flagged=11 row=0
+press any key                      -> CARD             flagged=11 row=0
+7 s later (card timed out)         -> HOME             flagged=11 row=0
+press OK (newest contact)          -> CARD             flagged=11 row=0
+press down (next device's card)    -> CARD             flagged=11 row=0
+                                      card 2 of 11
+press up (back to the first)       -> CARD             flagged=11 row=0
+                                      card 1 of 11
+press M (more info)                -> INFO             flagged=11 row=0
+press ESC                          -> CARD             flagged=11 row=0
+press H (hunt)                     -> HUNT             flagged=11 row=0
+press ESC                          -> CARD             flagged=11 row=0
+press an unrelated key (9)         -> CARD             flagged=11 row=0
+press W (watch)                    -> CARD             flagged=11 row=0
+press S (snooze 10 min)            -> CARD             flagged=11 row=0
+press S (snooze 30 min)            -> CARD             flagged=11 row=0
+                                      notice: SNOOZED 30 MIN
+press ESC                          -> HOME             flagged=11 row=0
+press L (log)                      -> LOG FLAGGED      flagged=11 row=0
+press down                         -> LOG FLAGGED      flagged=11 row=1
+press down                         -> LOG FLAGGED      flagged=11 row=2
+press down                         -> LOG FLAGGED      flagged=11 row=3
+press down                         -> LOG FLAGGED      flagged=11 row=4
+press down                         -> LOG FLAGGED      flagged=11 row=5
+press down                         -> LOG FLAGGED      flagged=11 row=6
+press down                         -> LOG FLAGGED      flagged=11 row=7
+press down                         -> LOG FLAGGED      flagged=11 row=8
+press down                         -> LOG FLAGGED      flagged=11 row=9
+press OK (open row)                -> CARD             flagged=11 row=9
+press I (ignore)                   -> LOG FLAGGED      flagged=10 row=9
+press right (all devices)          -> LOG ALL DEVICES  flagged=10 row=0
+press down                         -> LOG ALL DEVICES  flagged=10 row=1
+press OK (open an ordinary device) -> CARD             flagged=10 row=1
+press W (watch)                    -> CARD             flagged=10 row=1
+press H (hunt)                     -> HUNT             flagged=10 row=1
+press ESC                          -> CARD             flagged=10 row=1
+press ESC                          -> LOG ALL DEVICES  flagged=10 row=1
+press right (wi-fi)                -> LOG WI-FI        flagged=10 row=0
+press right (bluetooth)            -> LOG BLUETOOTH    flagged=10 row=0
+press right (beacons)              -> LOG BEACONS      flagged=10 row=0
+press OK (open a beacon)           -> CARD             flagged=10 row=0
+press N (name its owner)           -> NAME ENTRY       flagged=10 row=0
+typed SHOPX, backspace, space, S   -> NAME ENTRY       flagged=10 row=0
+press Enter (save)                 -> CARD             flagged=10 row=0
+                                      beacons now named SHOP S: 2, labels kept: 1
+press ESC                          -> LOG BEACONS      flagged=10 row=0
+press right (ignored)              -> LOG IGNORED      flagged=10 row=0
+press OK (open the ignored device) -> CARD             flagged=10 row=0
+press I (stop ignoring)            -> CARD             flagged=11 row=0
+press ESC                          -> LOG IGNORED      flagged=11 row=0
+press right (flagged)              -> LOG FLAGGED      flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press B (beacons)                  -> LOG BEACONS      flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press D (scan view)                -> LOG WI-FI        flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press S (settings)                 -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (quiet for 30 min)        -> SETTINGS         flagged=11 row=0
+                                      quiet minutes left: 30
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (alert filter)            -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (types)                   -> TYPES            flagged=11 row=0
+press OK (plate cameras off)       -> TYPES            flagged=10 row=0
+press OK (plate cameras on)        -> TYPES            flagged=10 row=0
+press ESC                          -> SETTINGS         flagged=10 row=0
+press down                         -> SETTINGS         flagged=10 row=0
+press OK (my alerts)               -> MY ALERTS        flagged=10 row=0
+press ESC                          -> SETTINGS         flagged=10 row=0
+press down                         -> SETTINGS         flagged=10 row=0
+press OK (change alert time)       -> SETTINGS         flagged=10 row=0
+a device heard while in settings   -> SETTINGS         flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
+press some other key               -> HOME             flagged=11 row=0
+press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
+press OK                           -> (left the app)   flagged=11 row=0
+power off: refused by the system -> CONFIRM_EXIT
+power off: accepted -> POWER OFF, asked 2 times, still running=1
+held list: row 2 after two stronger devices appear -> CARD, held=1
+held list: the card opened is for a device at -60 dBm (NET2 is -60)
+held list: back on the top row -> held=0
+held list: live again, the top row is the device at -20 dBm
+ring: R on a tracker card -> CARD, asked 1 time(s), card says 'CALLING IT...'
+ring: when it ends -> card says 'IT SAID NO'
+follow: hunting -> HUNT, offer=''
+follow: 25 s of silence -> offer='A NEW IPHONE? APPEARED AT -62 dBm'
+follow: declined -> HUNT, offer=''
+follow: another appears -> offer='A NEW IPHONE? APPEARED AT -64 dBm'
+follow: accepted -> HUNT, now reading -64 dBm, offer=''
+phone labels: [IPHONE? AB01] [ANDROID? AB02] [AIRPODS? AB03] [SAMSUNG? AB04] [IPHONE? AB05] [00:00:00:00:AB:06] flagged=0
+my alerts: before any pattern -> HOME, flagged=0
+my alerts: settings row -> SETTINGS
+my alerts: OK -> MY ALERTS
+my alerts: one letter then Enter -> NAME ENTRY
+my alerts: VEH* saved -> MY ALERTS, patterns=1, flagged=1
+my alerts: VEH-777 heard -> CARD, flagged=2, alert sounds=1
+evil twin: open CorpNet heard -> CARD, flagged=3, danger sounds=1
+evil twin: two open CoffeeShop -> HOME, flagged=3
+spam flood: 40 fake tags -> SPAM WARNING, flagged=0, counted=40, warnings=1
+spam flood: two minutes on -> HOME, contacts=0, flooding=0
+spam flood: a single tag afterwards -> CARD, flagged=1
+nothing flagged: OK on home -> LOG ALL DEVICES
+nothing flagged: OK on the row -> CARD
+sounds: click=39 clack=33 tick=2 alert=1 danger=0
+alert_filter=1 types_off=1048576
+saves=12 alert_seconds=15 ignored=0 watched=2

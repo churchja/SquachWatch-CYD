@@ -1,0 +1,7 @@
+ch6   "HomeNet" WIFI 02:00:00:00:10:01 UNKNOWN     DEVICE    -     seen=1 rssi=-52 
+ch11  "flock-A1B2C3" WIFI 02:00:00:00:10:02 FLOCK       PLATE CAM HIGH  seen=1 rssi=-71 Flock-Setup
+ch36  "" WIFI 02:00:00:00:10:03 UNKNOWN     DEVICE    -     seen=1 rssi=-80 
+ch6   "" WIFI 02:00:00:00:10:04 DRONE       DRONE     MED   seen=1 rssi=-64 REMOTE ID
+      serial=ATOMTEST0001 type=QUAD
+ch1   "HomeNet" WIFI 02:00:00:00:10:05 EVIL TWIN   ATTACK    MED   seen=1 rssi=-58 OPEN TWIN OF HomeNet
+access points=5 flagged=3

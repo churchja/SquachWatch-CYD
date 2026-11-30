@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ATOMWATCH
+Exec=/usr/share/APPLaunch/bin/atomwatch
+Terminal=false
+Icon=share/images/atomwatch_100.png
+Type=Application
