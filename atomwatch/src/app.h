@@ -53,6 +53,12 @@ private:
     const Contact* opened() const { return haveOpened_ ? store_.find(openedRadio_, openedMac_) : nullptr; }
     void open(const Contact& k, Screen back, uint32_t untilMs);
     bool press(Key k, uint32_t nowMs, char typed);                  // what the key does; key() adds the sound
+    std::vector<const Contact*> liveRows() const;       // the list in its live order, strongest first
+    // Once the highlight leaves the top row the list is held: rows keep their places (their figures
+    // still update) and newly heard devices join at the bottom, so the row being reached for does not
+    // move. Back on the top row, it is live again.
+    std::vector<std::pair<Radio, std::array<uint8_t, 6>>> held_;
+    void hold(const std::vector<const Contact*>& r);
     std::vector<const Contact*> rows() const;           // what the showing list holds, in order
     void showList(List l);
     std::vector<const Contact*> cardRows() const;       // the devices the open card can step through

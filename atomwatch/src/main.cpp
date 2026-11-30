@@ -315,6 +315,23 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // A list holds still once the highlight leaves the top row, and goes live again at the top.
+        ContactStore st; Settings c7; App a7(st, c7, App::Hooks{});
+        uint32_t t = 1;
+        auto dev = [&](int n, int rssi) { Observation o; o.radio = Radio::WIFI; o.tMs = t; o.rssi = (int8_t)rssi; o.mac[5] = (uint8_t)n; o.ssid = std::string("NET") + (char)('0' + n); a7.heard(o, t); a7.tick(t); };
+        auto key = [&](Key k) { t += 200; a7.key(k, t); a7.tick(t); };
+        key(Key::OTHER); dev(1, -40); dev(2, -60); dev(3, -80);
+        key(Key::D);                                              // the Wi-Fi list: NET1, NET2, NET3 by strength
+        key(Key::DOWN);                                           // on NET2: held
+        dev(3, -30); dev(4, -20);                                 // NET3 jumps to the strongest, and a new NET4 is stronger still
+        key(Key::OK);
+        std::printf("held list: row 2 after two stronger devices appear -> %s, held=%d\n", App::name(a7.screen()), (int)a7.ui.listHeld);
+        key(Key::H); std::printf("held list: the card opened is for a device at %d dBm (NET2 is -60)\n", a7.ui.huntDbm);
+        key(Key::BACK); key(Key::BACK); key(Key::UP);
+        std::printf("held list: back on the top row -> held=%d\n", (int)a7.ui.listHeld);
+        key(Key::OK); key(Key::H);
+        std::printf("held list: live again, the top row is the device at %d dBm\n", a7.ui.huntDbm);
+    }
     {   // RING from a tracker's card: asked for once, the card says so, and the result lands on it.
         ContactStore st; Settings c6; int asked = 0; App::Hooks h6; h6.ring = [&](const Contact&) { asked++; return true; };
         App a6(st, c6, h6);

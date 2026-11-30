@@ -79,6 +79,10 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press some other key               -> HOME             flagged=11 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press OK                           -> (left the app)   flagged=11 row=0
+held list: row 2 after two stronger devices appear -> CARD, held=1
+held list: the card opened is for a device at -60 dBm (NET2 is -60)
+held list: back on the top row -> held=0
+held list: live again, the top row is the device at -20 dBm
 ring: R on a tracker card -> CARD, asked 1 time(s), card says 'CALLING IT...'
 ring: when it ends -> card says 'IT SAID NO'
 follow: hunting -> HUNT, offer=''

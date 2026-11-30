@@ -113,7 +113,7 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
 
 void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, const std::string& title) {
     c.clear(BG);
-    header(c, "< " + title + " >", f.empty() ? std::string() : fmt("%d OF %u", u.selected + 1, (unsigned)f.size()));
+    header(c, "< " + title + " >", f.empty() ? std::string() : fmt(u.listHeld ? "HELD %d OF %u" : "%d OF %u", u.selected + 1, (unsigned)f.size()));
     c.text(6, 25, "TIME", SOFT, 1); c.text(78, 25, "KIND", SOFT, 1);
     c.text(198, 25, "WHAT", SOFT, 1); c.textRight(Canvas::W - 16, 25, "SIG", SOFT, 1);
     const int rows = 6, rowH = 19, y0 = 36;
@@ -133,7 +133,7 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
     if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : title == "WI-FI" ? "NO WI-FI HEARD YET" : title == "BLUETOOTH" ? "NO BLUETOOTH HEARD YET" : title == "BEACONS" ? "NO BEACONS HEARD YET" : "NO DEVICES NEARBY", SOFT, 2);
     if (u.logTop > 0) c.text(Canvas::W - 12, 25, "^", SOFT, 1);                                   // more above
     if (u.logTop + rows < (int)f.size()) c.text(Canvas::W - 12, Canvas::H - 24, "v", SOFT, 1);     // more below
-    footer(c, "LEFT/RIGHT:OTHER LISTS  OK:OPEN CARD  ESC:BACK");
+    footer(c, u.listHeld ? "ORDER HELD. TOP ROW:LIVE AGAIN  OK:OPEN  ESC:BACK" : "LEFT/RIGHT:OTHER LISTS  OK:OPEN CARD  ESC:BACK");
     c.scanlines();
 }
 

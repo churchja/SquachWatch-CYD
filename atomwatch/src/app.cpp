@@ -18,7 +18,7 @@ const char* App::name(List l) {
     }
 }
 
-std::vector<const Contact*> App::rows() const {
+std::vector<const Contact*> App::liveRows() const {
     if (list_ == List::FLAGGED) return store_.flagged();
     std::vector<const Contact*> out;
     for (const Contact& c : store_.all()) {
@@ -68,7 +68,24 @@ const Contact* App::successor(const Contact& gone) const {
     return best;
 }
 
-void App::showList(List l) { list_ = l; ui.selected = 0; ui.logTop = 0; haveSel_ = false; screen_ = Screen::LOG; }
+std::vector<const Contact*> App::rows() const {
+    std::vector<const Contact*> live = liveRows();
+    if (held_.empty()) return live;
+    std::vector<const Contact*> out;
+    for (const auto& h : held_) {                       // the held order first, minus anything that has left the list
+        const Contact* c = store_.find(h.first, h.second.data());
+        if (c && std::find(live.begin(), live.end(), c) != live.end()) out.push_back(c);
+    }
+    for (const Contact* c : live) if (std::find(out.begin(), out.end(), c) == out.end()) out.push_back(c);   // newcomers at the bottom
+    return out;
+}
+
+void App::hold(const std::vector<const Contact*>& r) {
+    held_.clear();
+    for (const Contact* c : r) { std::array<uint8_t, 6> m; std::memcpy(m.data(), c->mac, 6); held_.push_back({c->radio, m}); }
+}
+
+void App::showList(List l) { list_ = l; ui.selected = 0; ui.logTop = 0; haveSel_ = false; held_.clear(); screen_ = Screen::LOG; }
 
 void App::follow(const std::vector<const Contact*>& r) {
     haveSel_ = ui.selected >= 0 && ui.selected < (int)r.size();
@@ -171,6 +188,7 @@ void App::tick(uint32_t nowMs) {
     if (quietUntil_ && nowMs >= quietUntil_) { quietUntil_ = 0; quietChoice_ = 0; }
     ui.quietLeftMin = quietUntil_ ? (int)((quietUntil_ - nowMs + 59999) / 60000) : 0;
     ui.spamCount = store_.flooding() ? (int)store_.floodCount() : 0;
+    ui.listHeld = !held_.empty();
     ui.cardPos = ui.cardCount = 0;
     if (screen_ == Screen::ALERT) {
         const auto v = cardRows();
@@ -298,8 +316,16 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         return true;
 
     case Screen::LOG:
-        if (k == Key::UP) { if (ui.selected > 0) ui.selected--; follow(r); }
-        else if (k == Key::DOWN) { if (ui.selected + 1 < rows) ui.selected++; follow(r); }
+        if (k == Key::UP) {
+            if (ui.selected > 0) ui.selected--;
+            follow(r);
+            if (ui.selected == 0) { held_.clear(); haveSel_ = false; }      // back at the top: live again
+        }
+        else if (k == Key::DOWN) {
+            if (held_.empty() && rows > 1) hold(r);                         // leaving the top row: hold the order
+            if (ui.selected + 1 < rows) ui.selected++;
+            follow(r);
+        }
         else if (k == Key::RIGHT) showList((List)(((int)list_ + 1) % 6));
         else if (k == Key::LEFT) showList((List)(((int)list_ + 5) % 6));
         else if (k == Key::OK) { if (ui.selected < rows) open(*r[ui.selected], Screen::LOG, 0); }   // opened by hand: stays until a key

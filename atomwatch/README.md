@@ -31,6 +31,7 @@ letters work as arrows with or without `Fn`, and holding one repeats it.
 | Boot | Starting the app | Any key: home. It waits for you; an alert that arrives meanwhile shows afterwards |
 | Home (radar) | From boot, or `ESC` from the lists, settings or a card | `OK` the newest contact's card (with nothing flagged: the list of all devices), `L` lists, `S` settings, `ESC` asks to exit |
 | Lists | `L` on home, or `D` for the scan view | Six lists: FLAGGED, ALL DEVICES, WI-FI, BLUETOOTH, BEACONS, IGNORED. `B` on home opens BEACONS directly. `D` on home opens WI-FI directly: every network and Bluetooth device heard, strongest first. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
+| (lists) | | A list reorders as signals change. Press down and it **holds still**: rows keep their places, their figures still update, and newly heard devices join at the bottom. The top bar says HELD. Go back up to the top row and it is live again |
 | Card | `OK` on home or in a list, or by itself when something new is flagged | Arrows step to the next or previous device's card, `H` hunt, `W` watch on or off, `I` ignore (on an ignored device: stop ignoring), `M` more info, `ESC` or `OK` close. Other keys do nothing |
 | Hunt, More info | `H` or `M` on a card | Any key: back to the card |
 | Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
