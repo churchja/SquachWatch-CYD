@@ -7,7 +7,7 @@ const char* App::name(Screen s) {
     switch (s) {
         case Screen::BOOT: return "BOOT"; case Screen::HOME: return "HOME"; case Screen::LOG: return "LOG";
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
-        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::MINE: return "MY ALERTS"; case Screen::SPAM: return "SPAM WARNING"; case Screen::NAME: return "NAME ENTRY"; default: return "CONFIRM_EXIT";
+        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::MINE: return "MY ALERTS"; case Screen::SPAM: return "SPAM WARNING"; case Screen::NAME: return "NAME ENTRY"; case Screen::POWER_OFF: return "POWER OFF"; default: return "CONFIRM_EXIT";
     }
 }
 
@@ -310,7 +310,16 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         screen_ = back_ == Screen::LOG ? Screen::LOG : Screen::HOME;
         return true;
 
+    case Screen::POWER_OFF:                             // the system is going down: nothing more to do
+        return true;
+
     case Screen::CONFIRM_EXIT:
+        if (k == Key::P) {                              // shut the device down, so it is safe to switch off
+            if (hooks_.powerOff && hooks_.powerOff()) { screen_ = Screen::POWER_OFF; return true; }
+            exitNote_ = "COULD NOT START A SHUTDOWN FROM HERE";
+            return true;
+        }
+        exitNote_.clear();
         if (k == Key::OK) return false;
         screen_ = Screen::HOME;
         return true;
@@ -479,6 +488,7 @@ void App::draw(Canvas& c) {
                                                 "CAPITALS AND SMALL LETTERS COUNT AS THE SAME."); break; }
             drawTextEntry(c, "NAME THIS OWNER", opened() ? "ALL BEACONS WITH UUID " + beaconUuid(opened()->beacon).substr(0, 13) + "..." : std::string(), nameBuf_, "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL"); break;
         case Screen::SPAM: drawConfirm(c, "SPAM: " + std::to_string(store_.floodCount()) + " FAKE TAGS", "SOMEONE NEARBY IS FAKING TRACKERS.  ANY KEY"); break;
-        case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
+        case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", exitNote_.empty() ? "OK:EXIT   P:POWER OFF THE DEVICE   OTHER KEY:STAY" : exitNote_); break;
+        case Screen::POWER_OFF: drawConfirm(c, "SHUTTING DOWN", "WHEN THE SCREEN GOES DARK, SWITCH THE POWER OFF"); break;
     }
 }

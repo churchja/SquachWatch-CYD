@@ -187,9 +187,18 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     hooks.wifiPeriod = [&](int seconds) { wifi.setPeriod(seconds); };
     hooks.flagged = [&](const Contact& k, Heard h) { if (!logPath.empty()) appendLog(logPath, k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back"); };
     hooks.sound = [&](Sfx s) { sound.play(s); };
+    // A clean shutdown, so the power switch can be flipped without harming the storage card.
+    hooks.powerOff = [&] {
+        if (!live) return false;
+        for (const char* cmd : {"systemctl poweroff >/dev/null 2>&1", "sudo -n systemctl poweroff >/dev/null 2>&1", "sudo -n poweroff >/dev/null 2>&1"})
+            if (std::system(cmd) == 0) return true;
+        return false;
+    };
     // RING: the scan stops while the connection is made, and starts again when it is over.
     hooks.ring = [&](const Contact& k) {
         if (!live || k.radio != Radio::BLE || ringer.busy()) return false;
+        std::fprintf(stderr, "atomwatch: ring: calling %s (%s address, advert says it %s connections, heard %u times)\n", macStr(k.mac).c_str(),
+                     k.randomAddr ? "random" : "public", k.connectable ? "takes" : "does NOT take", (unsigned)k.seen);
         ble.pause();
         if (!ringer.start(k.mac, k.randomAddr)) { ble.resume(); return false; }
         return true;
@@ -353,6 +362,14 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // The exit question can shut the device down.
+        ContactStore st; Settings c8; int asked = 0; bool works = false; App::Hooks h8; h8.powerOff = [&] { asked++; return works; };
+        App a8(st, c8, h8);
+        a8.key(Key::OTHER, 1); a8.key(Key::BACK, 2); a8.key(Key::P, 3);
+        std::printf("power off: refused by the system -> %s\n", App::name(a8.screen()));
+        works = true; a8.key(Key::P, 4);
+        std::printf("power off: accepted -> %s, asked %d times, still running=%d\n", App::name(a8.screen()), asked, (int)a8.key(Key::OK, 5));
+    }
     {   // A list holds still once the highlight leaves the top row, and goes live again at the top.
         ContactStore st; Settings c7; App a7(st, c7, App::Hooks{});
         uint32_t t = 1;
@@ -701,7 +718,7 @@ int main(int argc, char** argv) {
         else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"}, {"MY ALERTS", "2 SET  >"},
                                                          {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
-        else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY");
+        else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK:EXIT   P:POWER OFF THE DEVICE   OTHER KEY:STAY");
         else return usage();
         if (!c.writePng(out)) { std::fprintf(stderr, "atomwatch: cannot write %s\n", out.c_str()); return 1; }
         std::printf("%s %dx%d %08x\n", screen.c_str(), Canvas::W, Canvas::H, c.hash());

@@ -35,7 +35,7 @@ letters work as arrows with or without `Fn`, and holding one repeats it.
 | Card | `OK` on home or in a list, or by itself when something new is flagged | Arrows step to the next or previous device's card, `H` hunt, `W` watch on or off, `I` ignore (on an ignored device: stop ignoring), `M` more info, `ESC` or `OK` close. Other keys do nothing |
 | Hunt, More info | `H` or `M` on a card | Any key: back to the card |
 | Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
-| Exit question | `ESC` on home | `OK` leaves the app, any other key stays |
+| Exit question | `ESC` on home | `OK` leaves the app. `P` shuts the whole device down cleanly: wait for the screen to go dark, then switch the power off. Any other key stays |
 
 A card that appears by itself closes after the alert time unless you press a
 key on it; then it stays until you close it. Alerts never interrupt a card you

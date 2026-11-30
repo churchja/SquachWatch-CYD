@@ -16,7 +16,7 @@
 
 class App {
 public:
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, MINE, SPAM, NAME, CONFIRM_EXIT };
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, MINE, SPAM, NAME, CONFIRM_EXIT, POWER_OFF };
     // The list screen shows one of six lists; left and right step between them.
     enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, BEACONS, IGNORED };
 
@@ -27,6 +27,7 @@ public:
         std::function<void(int)> wifiPeriod;                   // the Wi-Fi scan interval changed
         std::function<void(const Contact&, Heard)> flagged;    // something for the log file
         std::function<bool(const Contact&)> ring;              // start asking a tracker to play its sound; false if it cannot start
+        std::function<bool()> powerOff;                        // shut the whole device down cleanly; false if it could not be asked
         std::function<void(Sfx)> sound;                        // make a noise
     };
 
@@ -76,6 +77,7 @@ private:
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0, typeRow_ = 0;
     bool ringing_ = false;
+    std::string exitNote_;                              // a line on the exit question, when shutting down could not be started
     int mineRow_ = 0; bool typingPattern_ = false; std::string typeError_;   // MY ALERTS: the slot being edited
     std::vector<std::pair<std::string, std::string>> mineRows() const;
     std::string nameBuf_;                               // the name being typed for a beacon's owner
