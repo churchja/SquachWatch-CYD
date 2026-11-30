@@ -456,7 +456,7 @@ int main(int argc, char** argv) {
             if (!plain) return usage();
             drawAlert(c, ui, store, plain);
         }
-        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "2 OFF  >"},
+        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"},
                                                          {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
         else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY");

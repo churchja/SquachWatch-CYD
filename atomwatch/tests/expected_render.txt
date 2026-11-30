@@ -5,5 +5,5 @@ alert 320x170 9ecd7afe
 hunt 320x170 09a9371a
 info 320x170 7f400e91
 device 320x170 eb4c9fde
-settings 320x170 829850e2
+settings 320x170 ec4ff182
 confirm 320x170 81b3076e

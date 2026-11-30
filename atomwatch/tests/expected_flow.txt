@@ -70,5 +70,5 @@ press OK                           -> (left the app)   flagged=8 row=0
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
 sounds: click=27 clack=25 tick=2 alert=1 danger=0
-alert_filter=1 types_off=1114112
+alert_filter=1 types_off=1048576
 saves=10 alert_seconds=15 ignored=0 watched=0

@@ -54,7 +54,7 @@ script and prints where each key press lands; it is part of `make test`.
 | SOUND | ON, OFF | Off: no clicks, alert sounds or hunt ticks |
 | QUIET FOR | OFF, 30 MIN, 60 MIN, 240 MIN | Holds every alert for that long, then switches itself back off. The home screen counts it down. Not kept across a restart |
 | ALERT FILTER | ALL, LIKELY+, SURE ONLY | The lowest confidence allowed to take over the screen. Lower ones still go to the lists and the log. A watched device always gets through |
-| TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Retail beacons and smart speakers start off |
+| TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Smart speakers start off; everything else, retail beacons included, starts on |
 | ALERT TIME | 6 S, 15 S, UNTIL KEY | How long an alert card stays up |
 | TRACKERS | ALERT, LOG ONLY | Log only: tracker tags are recorded but do not alert |
 | WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans |
