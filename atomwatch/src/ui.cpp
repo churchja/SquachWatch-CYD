@@ -167,6 +167,7 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
         row(89, "DISTANCE", m < 0 ? std::string("UNKNOWN") : m < 1 ? std::string("UNDER 1 M") : fmt("ABOUT %d M", (int)std::lround(m)));
     } else {
     if (k->type == DetectionType::DRONE && k->rid.haveBasic) row(51, "SERIAL", clip(k->rid.serial, 16));
+    else if (plain && k->name.empty() && k->looksLike) row(51, "LOOKS LIKE", looksLikeName(k->looksLike));
     else if (plain) row(51, k->name.empty() ? "ADDR" : "NAME", upper(titleOf(*k)));
     else row(51, "MATCH", upper(k->label));
     if (k->type == DetectionType::DRONE && k->rid.haveLoc) row(70, "ALTITUDE", fmt("%d M", (int)std::lround(k->rid.altM)));
@@ -242,7 +243,7 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
         c.text(6, 105, "UUID: " + beaconUuid(k->beacon), SOFT, 1);
         c.text(6, 138, fmt("SITE %u  UNIT %u  CLAIMS %d dBm AT 1 M", k->beacon.major, k->beacon.minor, (int)k->beacon.txPower), AMBER, 1);
     } else
-    c.text(6, 105, plain ? "NAME: " + clip(upper(k->name.empty() ? "NONE GIVEN" : k->name), 44) : "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
+    c.text(6, 105, plain ? "NAME: " + clip(upper(!k->name.empty() ? k->name : k->looksLike ? std::string("NONE GIVEN.  A GUESS FROM ITS SIGNAL: ") + looksLikeName(k->looksLike) : "NONE GIVEN"), 46) : "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
     c.text(6, 116, fmt("SEEN: %u TIME%s   FIRST %s   LAST %s", k->seen, k->seen == 1 ? "" : "S",
                        clockAt(u, k->firstMs).c_str(), clockAt(u, k->lastMs).c_str()), SOFT, 1);
     c.text(6, 127, std::string("ADDR: ") + macStr(k->mac) + (k->radio == Radio::BLE ? "  BLUETOOTH" : "  WI-FI"), SOFT, 1);

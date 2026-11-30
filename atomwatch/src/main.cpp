@@ -299,6 +299,20 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // Unnamed Bluetooth devices are labelled with a guess, and a later advert can only raise it.
+        ContactStore st;
+        auto adv = [&](int n, std::initializer_list<uint8_t> bytes) { Observation o; o.radio = Radio::BLE; o.tMs = 1; o.rssi = -60; o.mac[4] = 0xAB; o.mac[5] = (uint8_t)n; o.payload = bytes; st.ingest(o); };
+        adv(1, {0x02,0x01,0x1A, 0x0A,0xFF,0x4C,0x00,0x10,0x05,0x01,0x18,0xAA,0xBB,0xCC});      // Apple Nearby Info
+        adv(2, {0x03,0x03,0xF3,0xFE});                                                       // Google Nearby service
+        adv(3, {0x07,0xFF,0x4C,0x00,0x07,0x02,0x01,0x02});                                   // Apple proximity pairing
+        adv(4, {0x05,0xFF,0x75,0x00,0x42,0x09});                                             // Samsung
+        adv(5, {0x05,0xFF,0x4C,0x00,0x09,0x00});                                             // Apple, nothing more specific
+        adv(5, {0x07,0xFF,0x4C,0x00,0x0C,0x02,0x00,0x00});                                   // ...then a Handoff message
+        adv(6, {0x02,0x01,0x06});                                                            // says nothing
+        std::printf("phone labels:");
+        for (const Contact& k : st.all()) std::printf(" [%s]", titleOf(k).c_str());
+        std::printf(" flagged=%u\n", st.countFlagged());
+    }
     {   // MY ALERTS and the open twin, on a quiet store of their own.
         ContactStore st; Settings c4; int danger = 0, alert = 0; App::Hooks h4;
         h4.sound = [&](Sfx s) { danger += s == Sfx::DANGER; alert += s == Sfx::ALERT; };

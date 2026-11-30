@@ -213,6 +213,46 @@ static std::string nameIn(const Observation& o) {
     return "";
 }
 
+const char* looksLikeName(uint8_t rank) {
+    switch (rank) {
+        case 5: return "IPHONE?"; case 4: return "ANDROID?"; case 3: return "AIRPODS?";
+        case 2: return "SAMSUNG?"; case 1: return "APPLE"; default: return "";
+    }
+}
+// What an unnamed Bluetooth device's advert suggests it is. The same rules upstream uses:
+// who made the advert (the company ID) and what it is for (Apple's message types, Google's
+// Nearby service). An "iPhone" may equally be an iPad, Mac or Watch in use.
+static uint8_t guessKind(const std::vector<uint8_t>& p) {
+    uint8_t k = 0;
+    auto raise = [&](uint8_t v) { if (v > k) k = v; };
+    for (size_t i = 0; i + 1 < p.size(); ) {
+        const size_t len = p[i];
+        if (len == 0 || i + 1 + len > p.size()) break;
+        const uint8_t type = p[i + 1];
+        const uint8_t* d = &p[i + 2];
+        const size_t dn = len - 1;
+        if (type == 0xFF && dn >= 2) {
+            const uint16_t cid = (uint16_t)(d[0] | (d[1] << 8));
+            if (cid == 0x004C) {
+                raise(1);
+                for (size_t j = 2; j + 1 < dn; ) {          // Apple's messages: type, length, data
+                    const uint8_t t = d[j], l = d[j + 1];
+                    if (t == 0x10 || t == 0x0C) raise(5);   // Nearby Info, Handoff
+                    else if (t == 0x07) raise(3);           // proximity pairing
+                    j += 2 + (size_t)l;
+                }
+            } else if (cid == 0x0075) raise(2);
+        } else if ((type == 0x16 && dn >= 2) || type == 0x02 || type == 0x03) {
+            for (size_t j = 0; j + 1 < dn; j += 2) {        // service data, or a list of 16-bit services
+                if ((uint16_t)(d[j] | (d[j + 1] << 8)) == 0xFEF3) raise(4);   // Google Nearby / Quick Share
+                if (type == 0x16) break;
+            }
+        }
+        i += 1 + len;
+    }
+    return k;
+}
+
 const char* kindOf(const Contact& k) {
     return k.type != DetectionType::UNKNOWN ? shortKind(k.type) : k.radio == Radio::BLE ? "BLUETOOTH" : "WI-FI";
 }
@@ -223,7 +263,12 @@ std::string titleOf(const Contact& k) {
         return s;
     }
     if (k.type != DetectionType::UNKNOWN && !k.label.empty()) return k.label;
-    return k.name.empty() ? macStr(k.mac) : k.name;
+    if (!k.name.empty()) return k.name;
+    if (k.looksLike) {                                  // the guess, then the end of the address to tell rows apart
+        char s[24]; std::snprintf(s, sizeof s, "%s %02X%02X", looksLikeName(k.looksLike), k.mac[4], k.mac[5]);
+        return s;
+    }
+    return macStr(k.mac);
 }
 
 void ContactStore::setTypesOff(uint32_t mask) {
@@ -254,6 +299,7 @@ Heard ContactStore::ingest(const Observation& o) {
         const uint32_t gap = o.tMs - c.lastMs;
         c.rssi = o.rssi; c.lastMs = o.tMs; c.seen++;
         if (!heardName.empty()) c.name = heardName;
+        if (o.radio == Radio::BLE) { const uint8_t g = guessKind(o.payload); if (g > c.looksLike) c.looksLike = g; }
         if (o.security) c.security = o.security;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
@@ -273,6 +319,7 @@ Heard ContactStore::ingest(const Observation& o) {
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName; c.security = o.security;
+    if (o.radio == Radio::BLE) c.looksLike = guessKind(o.payload);
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);
     mergeRid(c, o); mergeBeacon(c, o); nameBeacon(c);

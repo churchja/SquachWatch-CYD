@@ -41,6 +41,8 @@ const char* shortKind(DetectionType t);
 struct Contact;
 // The same, but an ordinary device is named by its radio: "BLUETOOTH" or "WI-FI".
 const char* kindOf(const Contact& k);
+// "IPHONE?", "ANDROID?"... for Contact::looksLike, or "" for none. The question mark is part of it: these are guesses.
+const char* looksLikeName(uint8_t rank);
 // The best few words to tell one device from another: what matched, else its name, else its address.
 std::string titleOf(const Contact& k);
 
@@ -64,6 +66,9 @@ struct Contact {
     Confidence    conf = Confidence::LOW_CONF;
     std::string   label;
     uint8_t       security = 0;           // Wi-Fi: 0 not known, 1 open, 2 encrypted
+    // Bluetooth devices that give no name: a best guess at what one is from the form of its advert,
+    // ranked so a later advert only ever raises it. 0 none, 1 Apple, 2 Samsung, 3 AirPods, 4 Android, 5 iPhone.
+    uint8_t       looksLike = 0;
     std::string   name;                   // what it calls itself: Wi-Fi network name or Bluetooth name, if any
     int8_t        rssi = 0;
     uint32_t      firstMs = 0, lastMs = 0;

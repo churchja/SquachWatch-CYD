@@ -257,3 +257,21 @@ It is a prompt to look, not proof. A venue that really does run an open guest
 network under the same name as its staff network will set it off; `I` on the
 card ignores that one for good. It also only sees what a normal Wi-Fi scan
 reports, so a fake that copies the real network's encryption is not caught.
+
+## Guesses for unnamed Bluetooth devices
+
+Phones almost never broadcast a name. Where a device gives none, the lists show
+a guess from the form of its advert, with the last four characters of its
+address to tell rows apart:
+
+| Label | Based on |
+|---|---|
+| IPHONE? | Apple's Nearby Info or Handoff message. Equally an iPad, Mac or Watch in use |
+| ANDROID? | Google's Nearby / Quick Share service |
+| AIRPODS? | Apple's proximity-pairing message |
+| SAMSUNG? | Samsung's company ID: Galaxy phones, and also Buds, tags and TVs |
+| APPLE | Apple's company ID and nothing more specific |
+
+The question marks are meant. These are the same rules the original project
+uses, they are guesses, and they never flag anything: a labelled device is still
+an ordinary one. Its card and info page say "looks like", not "is".

@@ -79,6 +79,7 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press some other key               -> HOME             flagged=11 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press OK                           -> (left the app)   flagged=11 row=0
+phone labels: [IPHONE? AB01] [ANDROID? AB02] [AIRPODS? AB03] [SAMSUNG? AB04] [IPHONE? AB05] [00:00:00:00:AB:06] flagged=0
 my alerts: before any pattern -> HOME, flagged=0
 my alerts: settings row -> SETTINGS
 my alerts: OK -> MY ALERTS
