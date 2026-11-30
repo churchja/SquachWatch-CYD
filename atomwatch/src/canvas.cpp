@@ -78,13 +78,10 @@ void Canvas::blit2(int x, int y, int w, int h, const uint8_t* bits, const Rgb pa
             if (v) px(x + i, y + j, pal[v - 1]);
         }
 }
-void Canvas::scanlines() {
-    for (int y = 3; y < H; y += 4)
-        for (int x = 0; x < W; x++) {
-            uint8_t* p = &buf_[(y * W + x) * 3];
-            p[0] = (uint8_t)(p[0] * 72 / 100); p[1] = (uint8_t)(p[1] * 72 / 100); p[2] = (uint8_t)(p[2] * 72 / 100);
-        }
-}
+// The screens were once finished with a darkened line every fourth row, for an old-monitor look.
+// On a panel this small the lines cut through the letters, worst of all on a highlighted row, so
+// the effect is off and every colour is drawn solid. The call sites remain in case it returns as an option.
+void Canvas::scanlines() {}
 uint32_t Canvas::hash() const {
     uint32_t h = 2166136261u;
     for (uint8_t b : buf_) { h ^= b; h *= 16777619u; }
