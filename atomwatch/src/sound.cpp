@@ -1,7 +1,9 @@
 #include "sound.h"
 #include <cmath>
 #include <csignal>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -99,7 +101,28 @@ bool writeWav(const std::string& path, const std::vector<int16_t>& pcm) {
     return std::fclose(f) == 0;
 }
 
+// The system default is often the HDMI output, which on a handheld goes nowhere.
+// Pick the first sound card that is not HDMI: that is the built-in speaker's codec.
+// ATOMWATCH_AUDIO, if set, names the ALSA device to use instead.
+static std::string pickDevice() {
+    if (const char* e = getenv("ATOMWATCH_AUDIO")) return e;
+    FILE* f = std::fopen("/proc/asound/cards", "r");
+    if (!f) return "";
+    char line[256]; std::string found;
+    while (std::fgets(line, sizeof line, f)) {
+        int idx; char id[64];
+        if (std::sscanf(line, " %d [%63[^] ]", &idx, id) != 2) continue;      // " 1 [ES8389Audio    ]: ..."
+        std::string low = id; for (char& ch : low) ch = (char)tolower((unsigned char)ch);
+        if (low.find("hdmi") != std::string::npos) continue;
+        found = std::string("plughw:CARD=") + id + ",DEV=0";
+        break;
+    }
+    std::fclose(f);
+    return found;
+}
+
 bool Sound::open(const std::string& dir, std::string& err) {
+    device_ = pickDevice();
     for (const char* p : {"/usr/bin/aplay", "/bin/aplay", "/usr/local/bin/aplay"}) if (access(p, X_OK) == 0) { player_ = p; break; }
     if (player_.empty()) { err = "aplay is not installed (sudo apt install alsa-utils)"; return false; }
     if (dir.empty()) { err = "nowhere to keep the sound files"; return false; }
@@ -130,8 +153,9 @@ void Sound::play(Sfx s) {
     const pid_t pid = fork();
     if (pid == 0) {
         const int nul = ::open("/dev/null", O_RDWR);
-        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
-        execl(player_.c_str(), "aplay", "-q", file.c_str(), (char*)nullptr);
+        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); if (!verbose) dup2(nul, 2); }
+        if (!device_.empty()) execl(player_.c_str(), "aplay", "-q", "-D", device_.c_str(), file.c_str(), (char*)nullptr);
+        else execl(player_.c_str(), "aplay", "-q", file.c_str(), (char*)nullptr);
         _exit(127);
     }
     if (pid > 0) { child_ = pid; childLoud_ = loud; }

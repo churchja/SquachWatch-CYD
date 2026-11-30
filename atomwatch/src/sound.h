@@ -22,8 +22,10 @@ public:
     // An alert cuts off a click or tick; a click or tick never cuts off anything.
     void play(Sfx s);
     bool ready() const { return ready_; }
+    const std::string& device() const { return device_; }   // the ALSA device in use, "" for the system default
+    bool verbose = false;                               // let the player's own error messages through
     ~Sound();
 private:
     bool busy();
-    bool ready_ = false; std::string dir_, player_; pid_t child_ = -1; bool childLoud_ = false;
+    bool ready_ = false; std::string dir_, player_, device_; pid_t child_ = -1; bool childLoud_ = false;
 };

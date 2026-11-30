@@ -126,7 +126,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
             loadSettings(cfg, settingsPath);
-            if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on\n");
+            if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on %s\n", sound.device().empty() ? "the system default output" : sound.device().c_str());
             else std::fprintf(stderr, "atomwatch: no sound (%s)\n", err.c_str());
             wifi.setPeriod(cfg.wifiSeconds);
             std::fprintf(stderr, "atomwatch: %u ignored, %u watched; saving to %s\n",
@@ -351,6 +351,9 @@ int main(int argc, char** argv) {
                              std::printf("%s %u samples %s\n", argv[2], (unsigned)pcm.size(), loud > 20 ? "audible" : "SILENT"); return 0; }
             Sound snd; std::string e;
             if (!snd.open(dataDir(), e)) { std::fprintf(stderr, "atomwatch: no sound (%s)\n", e.c_str()); return 1; }
+            snd.verbose = true;
+            std::printf("playing %s on %s\n", argv[2], snd.device().empty() ? "the system default output" : snd.device().c_str());
+            std::fflush(stdout);
             snd.play((Sfx)i); usleep(1800000); return 0;
         }
         return usage();
