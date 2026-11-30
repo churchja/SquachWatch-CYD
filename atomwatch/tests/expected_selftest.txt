@@ -1,3 +1,8 @@
+ring an AirTag: RINGING - LISTEN; handle 17: AF
+ring a DULT tag: RINGING - LISTEN; [handle 34: 02 00] [handle 33: 00 03]
+ring a tag near its owner: IT SAID NO
+ring something with no sound service: IT HAS NO SOUND
+address type and connectable read from the advert: 1 1, 0 0
 parse=1 reports=2
 01:02:03:04:05:06 rssi=-60 bytes=4 TILE
 11:12:13:14:15:16 rssi=-80 bytes=5 UNKNOWN

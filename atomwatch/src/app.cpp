@@ -222,7 +222,7 @@ bool App::key(Key k, uint32_t nowMs, char typed) {
     else if (typedBefore != nameBuf_ || row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
              || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
              || ((was == Screen::SETTINGS || was == Screen::TYPES || was == Screen::MINE) && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT || k == Key::UP || k == Key::DOWN))
-             || (was == Screen::ALERT && (k == Key::W || k == Key::I || k == Key::S))) sfx(Sfx::CLICK);
+             || (was == Screen::ALERT && (k == Key::W || k == Key::I || k == Key::S || k == Key::R))) sfx(Sfx::CLICK);
     return stay;
 }
 
@@ -314,6 +314,9 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
             ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen_ = Screen::HUNT;
         } else if (cur && k == Key::M) {
             screen_ = Screen::INFO;
+        } else if (cur && k == Key::R && canRing(cur->type) && !ringing_) {
+            if (hooks_.ring && hooks_.ring(*cur)) { ringing_ = true; ui.notice = "CALLING IT..."; noticeUntil_ = nowMs + 30000; }
+            else { ui.notice = "CANNOT RING NOW"; noticeUntil_ = nowMs + 2000; }
         } else if (cur && k == Key::N && cur->beacon.have) {
             nameBuf_ = cur->beaconName; screen_ = Screen::NAME;
         } else if (cur && k == Key::S && !cur->ignored) {

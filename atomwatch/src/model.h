@@ -21,6 +21,8 @@ struct Observation {
     std::vector<uint8_t> payload;         // BLE: raw advertisement bytes
     std::string ssid;                     // Wi-Fi only
     uint8_t     security = 0;             // Wi-Fi only: 0 not known, 1 open, 2 encrypted
+    bool        randomAddr = false;       // Bluetooth only: it advertised from a random address, not a public one
+    bool        connectable = true;       // Bluetooth only: its advert says it takes connections
 };
 
 struct Verdict {
@@ -66,6 +68,7 @@ struct Contact {
     Confidence    conf = Confidence::LOW_CONF;
     std::string   label;
     uint8_t       security = 0;           // Wi-Fi: 0 not known, 1 open, 2 encrypted
+    bool          randomAddr = false, connectable = true;   // Bluetooth: how to reach it, for RING
     // Bluetooth devices that give no name: a best guess at what one is from the form of its advert,
     // ranked so a later advert only ever raises it. 0 none, 1 Apple, 2 Samsung, 3 AirPods, 4 Android, 5 iPhone.
     uint8_t       looksLike = 0;

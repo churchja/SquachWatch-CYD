@@ -30,6 +30,8 @@ bool parseHciAdvertising(const uint8_t* b, size_t len, uint32_t nowMs, std::vect
         if (i + 9 + dlen + 1 > end) return false;          // data, then the signal strength
         Observation o;
         o.radio = Radio::BLE; o.tMs = nowMs;
+        o.connectable = b[i] <= 1;                         // ADV_IND and ADV_DIRECT_IND take connections
+        o.randomAddr = b[i + 1] == 1;
         for (int k = 0; k < 6; k++) o.mac[k] = b[i + 2 + 5 - k];     // the address arrives low byte first
         o.payload.assign(b + i + 9, b + i + 9 + dlen);
         o.rssi = (int8_t)b[i + 9 + dlen];
@@ -99,6 +101,17 @@ void BleScanner::drain(uint32_t nowMs, std::vector<Observation>& out) {
         if (n <= 0) break;
         parseHciAdvertising(buf, (size_t)n, nowMs, out);
     }
+}
+
+void BleScanner::pause() {
+    if (fd_ < 0) return;
+    const uint8_t off[2] = {0x00, 0x00};
+    command(OP_LE_SET_SCAN_ENABLE, off, 2);
+}
+void BleScanner::resume() {
+    if (fd_ < 0) return;
+    const uint8_t on[2] = {0x01, 0x00};
+    command(OP_LE_SET_SCAN_ENABLE, on, 2);
 }
 
 void BleScanner::close() {

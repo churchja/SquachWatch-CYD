@@ -26,6 +26,7 @@ public:
         std::function<void()> saveSettings;                    // a setting changed
         std::function<void(int)> wifiPeriod;                   // the Wi-Fi scan interval changed
         std::function<void(const Contact&, Heard)> flagged;    // something for the log file
+        std::function<bool(const Contact&)> ring;              // start asking a tracker to play its sound; false if it cannot start
         std::function<void(Sfx)> sound;                        // make a noise
     };
 
@@ -38,6 +39,9 @@ public:
     bool key(Key k, uint32_t nowMs, char typed = 0);
     //                  // returns false when the owner has chosen to leave
     void draw(Canvas& c);
+    // How a RING ended. `title` is a few words for the card.
+    void ringEnded(const char* title, uint32_t nowMs) { ringing_ = false; ui.notice = title; noticeUntil_ = nowMs + 5000; }
+    static bool canRing(DetectionType t) { return t == DetectionType::AIRTAG || t == DetectionType::SAMSUNG_TAG || t == DetectionType::GOOGLE_TAG || t == DetectionType::TILE; }
 
     Screen screen() const { return screen_; }
     static const char* name(Screen s);
@@ -65,6 +69,7 @@ private:
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0, typeRow_ = 0;
+    bool ringing_ = false;
     int mineRow_ = 0; bool typingPattern_ = false; std::string typeError_;   // MY ALERTS: the slot being edited
     std::vector<std::pair<std::string, std::string>> mineRows() const;
     std::string nameBuf_;                               // the name being typed for a beacon's owner

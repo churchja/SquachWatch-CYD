@@ -67,6 +67,7 @@ script and prints where each key press lands; it is part of `make test`.
 | Key | Does |
 | --- | --- |
 | `S` | Snooze this one device: each press steps 10 minutes, 30, 1 hour, 4 hours, then off. No alerts from it until the time is up. Not kept across a restart |
+| `R` | Ring, on a tracker's card only: ask the tag to play its sound. See below |
 | `I` | Ignore: the device moves to the IGNORED list and never alerts again, across restarts. Open it there and press `I` again to bring it back |
 | `W` | Watch: alert again each time the device comes back after a minute or more of silence. `W` again turns it off |
 | `H` | Hunt: a large signal meter that says whether you are getting closer |
@@ -288,3 +289,26 @@ It is a guess from timing and signal strength, not a match: in a crowd the new
 device may be someone else's. It applies only on the hunt screen and only to
 unnamed devices with a guessed kind. The watch list, the ignore list and the
 log all stay tied to the one address they were given.
+
+## RING: make a tracker beep
+
+On the card of an AirTag, Samsung, Google or Tile tracker, `R` asks the tag to
+play its sound so a hidden one can be found. ATOMWATCH stops listening for a few
+seconds, connects to the tag, writes one short command, and hangs up. The card
+shows CALLING IT... and then how it went:
+
+| Card says | Meaning |
+|---|---|
+| RINGING - LISTEN | The tag took the command and should be beeping |
+| IT SAID NO | It refused. Tags only beep for strangers while they are away from their owner, so one sitting next to its owner will usually say no |
+| IT HAS NO SOUND | Connected, but it offers none of the three known sound services |
+| NO ANSWER | No connection: it has gone, is out of range, or has changed its address since it was listed |
+
+Three sound services are tried in turn: AirTag's own, the shared Apple and
+Google unwanted-tracker standard (DULT), and the Find My accessory service. The
+UUIDs and command bytes are the ones AirGuard documents, and the order is
+upstream's. No pairing is involved and nothing on the tag is changed.
+
+Other Bluetooth devices are not heard while a ring is under way, at most about
+twelve seconds. `atomwatch run --live` prints each step of a ring to the
+terminal, which is the place to look if one does not behave.

@@ -167,7 +167,7 @@ Key Keyboard::poll(int timeoutMs) {
             case KEY_F: return Key::UP;   case KEY_X: return Key::DOWN;
             case KEY_Z: return Key::LEFT; case KEY_C: return Key::RIGHT;
             case KEY_S: return Key::S; case KEY_L: return Key::L; case KEY_D: return Key::D; case KEY_B: return Key::B;
-            case KEY_N: return Key::N; case KEY_H: return Key::H; case KEY_W: return Key::W; case KEY_I: return Key::I; case KEY_M: return Key::M;
+            case KEY_N: return Key::N; case KEY_R: return Key::R; case KEY_H: return Key::H; case KEY_W: return Key::W; case KEY_I: return Key::I; case KEY_M: return Key::M;
             // the arrows are printed on these keys and reached with Fn; accept the bare keys too
             case KEY_SEMICOLON: return Key::UP; case KEY_DOT: return Key::DOWN;
             case KEY_COMMA: return Key::LEFT;   case KEY_SLASH: return Key::RIGHT;

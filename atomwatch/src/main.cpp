@@ -20,6 +20,9 @@
 #include "lists.h"
 #include "model.h"
 #include "replay.h"
+#include "ring.h"
+#include <sys/socket.h>
+#include <thread>
 #include "sound.h"
 #include <dirent.h>
 #include "ui.h"
@@ -92,7 +95,7 @@ static int batteryPercent(std::string* why = nullptr) {
 // climb as you watch. With live = true they come from the Bluetooth scanner.
 static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
-    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; Sound sound; std::string err;
+    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; Sound sound; Ring::Ringer ringer; std::string err;
     if (!fb.open(fbPath, geometry, err)) { std::fprintf(stderr, "atomwatch: %s\n", err.c_str()); return 1; }
     std::fprintf(stderr, "atomwatch: screen %s: %s\n", fbPath.c_str(), fb.describe().c_str());
     std::fprintf(stderr, "atomwatch: backlight: %s\n", backlightOn().c_str());
@@ -146,6 +149,13 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     hooks.wifiPeriod = [&](int seconds) { wifi.setPeriod(seconds); };
     hooks.flagged = [&](const Contact& k, Heard h) { if (!logPath.empty()) appendLog(logPath, k, time(nullptr), h == Heard::NEW_FLAGGED ? "new" : "back"); };
     hooks.sound = [&](Sfx s) { sound.play(s); };
+    // RING: the scan stops while the connection is made, and starts again when it is over.
+    hooks.ring = [&](const Contact& k) {
+        if (!live || k.radio != Radio::BLE || ringer.busy()) return false;
+        ble.pause();
+        if (!ringer.start(k.mac, k.randomAddr)) { ble.resume(); return false; }
+        return true;
+    };
     App app(store, cfg, hooks);
     app.ui.status = radios;
     if (live) app.ui.battery = -1;                   // unknown until the fuel gauge answers; never show a made-up figure
@@ -164,6 +174,12 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
         if (frame % 25 == 0) {
             if (live) store.prune(now, 120000);                                 // forget ordinary devices after 2 minutes
             const int b = batteryPercent(); if (b >= 0) app.ui.battery = b;
+        }
+        if (const Ring::Result rr = ringer.poll(); rr != Ring::Result::NONE) {
+            ble.resume();
+            std::fprintf(stderr, "atomwatch: ring: %s\n%s", Ring::title(rr), ringer.log().c_str());
+            app.ringEnded(Ring::title(rr), now);
+            if (rr == Ring::Result::RANG) sound.play(Sfx::CLACK);
         }
         app.tick(now);
         app.draw(c);
@@ -299,6 +315,18 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // RING from a tracker's card: asked for once, the card says so, and the result lands on it.
+        ContactStore st; Settings c6; int asked = 0; App::Hooks h6; h6.ring = [&](const Contact&) { asked++; return true; };
+        App a6(st, c6, h6);
+        a6.key(Key::OTHER, 1); a6.tick(1);
+        Observation o; o.radio = Radio::BLE; o.tMs = 2; o.rssi = -50; o.mac[5] = 9; o.randomAddr = true;
+        o.payload = {0x1E,0xFF,0x4C,0x00,0x12,0x19,0x10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+        a6.heard(o, 2); a6.tick(2);
+        a6.key(Key::R, 300); a6.tick(300); a6.key(Key::R, 500); a6.tick(500);          // a second press while calling does nothing
+        std::printf("ring: R on a tracker card -> %s, asked %d time(s), card says '%s'\n", App::name(a6.screen()), asked, a6.ui.notice.c_str());
+        a6.ringEnded(Ring::title(Ring::Result::REFUSED), 4000); a6.tick(4000);
+        std::printf("ring: when it ends -> card says '%s'\n", a6.ui.notice.c_str());
+    }
     {   // Hunting a phone whose address changes: it is offered, asked, and can be turned down.
         ContactStore st; Settings c5; App a5(st, c5, App::Hooks{});
         uint32_t t = 1;
@@ -392,6 +420,42 @@ static int flowTest(const std::vector<Observation>& obs) {
     return running ? 1 : 0;
 }
 
+// A stand-in tag on the other end of a socket pair: it lists `chars` when asked for its
+// characteristics and answers writes with yes or no. Returns what the app's side concluded.
+struct FakeChar { uint16_t handle; uint8_t props; const char* uuid; };
+static Ring::Result ringAgainst(const std::vector<FakeChar>& chars, bool acceptWrites, std::vector<std::string>* wrote) {
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, sv) != 0) return Ring::Result::NONE;
+    std::thread tag([&] {
+        uint8_t b[64];
+        for (;;) {
+            const ssize_t n = recv(sv[1], b, sizeof b, 0);
+            if (n <= 0) break;
+            if (b[0] == 0x08) {                                    // list characteristics from a handle up
+                const uint16_t from = (uint16_t)(b[1] | b[2] << 8);
+                const FakeChar* next = nullptr;
+                for (const FakeChar& c : chars) if (c.handle >= from) { next = &c; break; }
+                if (!next) { const uint8_t e[5] = {0x01, 0x08, b[1], b[2], 0x0A}; send(sv[1], e, 5, 0); continue; }
+                uint8_t r[2 + 21] = {0x09, 21, (uint8_t)next->handle, (uint8_t)(next->handle >> 8), next->props,
+                                     (uint8_t)(next->handle + 1), (uint8_t)((next->handle + 1) >> 8)};
+                Ring::parseUuid(next->uuid, r + 7);
+                send(sv[1], r, sizeof r, 0);
+            } else if (b[0] == 0x12 || b[0] == 0x52) {             // a write
+                char line[64]; int at = std::snprintf(line, sizeof line, "handle %u:", (unsigned)(b[1] | b[2] << 8));
+                for (ssize_t i = 3; i < n; i++) at += std::snprintf(line + at, sizeof line - (size_t)at, " %02X", b[i]);
+                if (wrote) wrote->push_back(line);
+                if (b[0] == 0x12) {
+                    if (acceptWrites) { const uint8_t ok = 0x13; send(sv[1], &ok, 1, 0); }
+                    else { const uint8_t e[5] = {0x01, 0x12, b[1], b[2], 0x03}; send(sv[1], e, 5, 0); }
+                }
+            }
+        }
+    });
+    const Ring::Result r = Ring::ringOver(sv[0]);
+    close(sv[0]); tag.join(); close(sv[1]);
+    return r;
+}
+
 static int selfTest() {
     // One LE advertising report event holding two reports: a Tile (service 0xFEED) and a plain named device.
     const uint8_t pkt[] = {0x04, 0x3E, 0x1F, 0x02, 0x02,
@@ -399,6 +463,18 @@ static int selfTest() {
         0x03, 0x00, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11, 0x05, 0x04, 0x09, 'P', 'A', 'D', 0xB0};
     std::vector<Observation> out;
     const bool ok = parseHciAdvertising(pkt, sizeof pkt, 0, out);
+    {   // RING, against stand-in tags.
+        std::vector<std::string> w;
+        const Ring::Result a = ringAgainst({{0x10, 0x08, "7DFC9001-7D1C-4951-86AA-8D9728F8D66C"}}, true, &w);
+        std::printf("ring an AirTag: %s;", Ring::title(a)); for (const auto& s : w) std::printf(" %s", s.c_str()); std::printf("\n");
+        w.clear();
+        const Ring::Result d = ringAgainst({{0x20, 0x28, "8E0C0001-1D68-FB92-BF61-48377421680E"}}, true, &w);
+        std::printf("ring a DULT tag: %s;", Ring::title(d)); for (const auto& s : w) std::printf(" [%s]", s.c_str()); std::printf("\n");
+        std::printf("ring a tag near its owner: %s\n", Ring::title(ringAgainst({{0x10, 0x08, "7DFC9001-7D1C-4951-86AA-8D9728F8D66C"}}, false, nullptr)));
+        std::printf("ring something with no sound service: %s\n", Ring::title(ringAgainst({{0x10, 0x08, "0000FFF1-0000-1000-8000-00805F9B34FB"}}, true, nullptr)));
+        std::printf("address type and connectable read from the advert: %d %d, %d %d\n", (int)out.size() > 0 && out[0].randomAddr, (int)out.size() > 0 && out[0].connectable,
+                    (int)out.size() > 1 && out[1].randomAddr, (int)out.size() > 1 && out[1].connectable);
+    }
     std::printf("parse=%d reports=%u\n", ok, (unsigned)out.size());
     for (const Observation& o : out) {
         const Verdict v = classify(o);

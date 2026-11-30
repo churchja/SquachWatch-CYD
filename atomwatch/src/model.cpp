@@ -301,6 +301,7 @@ Heard ContactStore::ingest(const Observation& o) {
         if (!heardName.empty()) c.name = heardName;
         if (o.radio == Radio::BLE) { const uint8_t g = guessKind(o.payload); if (g > c.looksLike) c.looksLike = g; }
         if (o.security) c.security = o.security;
+        c.randomAddr = o.randomAddr; c.connectable = o.connectable;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
@@ -319,6 +320,7 @@ Heard ContactStore::ingest(const Observation& o) {
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName; c.security = o.security;
+    c.randomAddr = o.randomAddr; c.connectable = o.connectable;
     if (o.radio == Radio::BLE) c.looksLike = guessKind(o.payload);
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);

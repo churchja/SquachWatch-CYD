@@ -79,6 +79,8 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press some other key               -> HOME             flagged=11 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press OK                           -> (left the app)   flagged=11 row=0
+ring: R on a tracker card -> CARD, asked 1 time(s), card says 'CALLING IT...'
+ring: when it ends -> card says 'IT SAID NO'
 follow: hunting -> HUNT, offer=''
 follow: 25 s of silence -> offer='A NEW IPHONE? APPEARED AT -62 dBm'
 follow: declined -> HUNT, offer=''

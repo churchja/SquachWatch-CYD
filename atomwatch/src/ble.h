@@ -17,6 +17,8 @@ class BleScanner {
 public:
     bool open(int dev, std::string& err);           // powers the adapter up and starts a passive scan
     void drain(uint32_t nowMs, std::vector<Observation>& out);   // everything heard since the last call
+    void pause();                                   // stop listening for a moment, to let a connection be made
+    void resume();
     void close();                                   // stops the scan
     int  fd() const { return fd_; }
     bool switchedOn() const { return switchedOn_; } // true if Bluetooth was off and open() switched it on

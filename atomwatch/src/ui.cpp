@@ -190,6 +190,8 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
     footer(c, k->ignored ? "H:HUNT  I:STOP IGNORING  M:INFO  ESC:CLOSE"
             : bcn ? "H:HUNT W:WATCH S:SNOOZE I:IGNORE N:NAME M:INFO ESC"
+            : (k->type == DetectionType::AIRTAG || k->type == DetectionType::SAMSUNG_TAG || k->type == DetectionType::GOOGLE_TAG || k->type == DetectionType::TILE)
+                ? "H:HUNT W:WATCH S:SNOOZE I:IGNORE R:RING M:INFO ESC"
             : k->watched ? "H:HUNT W:UNWATCH S:SNOOZE I:IGNORE M:INFO ESC" : "H:HUNT W:WATCH S:SNOOZE I:IGNORE M:INFO ESC:CLOSE", fg, fg);
     c.scanlines();
 }
