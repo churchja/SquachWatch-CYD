@@ -1,0 +1,8 @@
+// Installed by ATOMWATCH's `make install`. Lets one named user hold a "do not sleep" lock
+// without a password prompt, so the detector can keep the device awake while it runs.
+// It grants nothing else. Remove this file, or run `make uninstall`, to take it back.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.login1.inhibit-block-sleep" && subject.user == "@USER@") {
+        return polkit.Result.YES;
+    }
+});

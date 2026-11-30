@@ -319,7 +319,9 @@ terminal, which is the place to look if one does not behave.
 While ATOMWATCH runs it asks the system not to suspend or idle-sleep, by holding
 a `systemd-inhibit` lock that is released the moment the app exits. It also
 switches Wi-Fi power saving off, so the device stays reachable over the network.
-`atomwatch awake` says whether the system granted the request. The screen
+`atomwatch awake` says what the system granted. Blocking suspend needs permission, which
+`sudo make install` gives the installing user through one small rule in
+`/etc/polkit-1/rules.d/50-atomwatch.rules`; without it only the idle timer is held off. The screen
 backlight is the launcher's business and is not touched.
 
 If the device still dozes with ATOMWATCH open, something other than systemd is

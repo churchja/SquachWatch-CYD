@@ -27,10 +27,14 @@ install: atomwatch
 	install -m 0644 launcher/atomwatch_100.png $(APPL)/share/images/atomwatch_100.png
 	install -m 0644 launcher/atomwatch.desktop $(APPL)/applications/atomwatch.desktop
 	setcap cap_net_raw,cap_net_admin+eip $(APPL)/bin/atomwatch
+	@# Let the installing user's sessions keep the device awake without being asked for a password.
+	@if [ -d /etc/polkit-1/rules.d ] && [ -n "$${SUDO_USER:-}" ]; then \
+	  sed "s/@USER@/$${SUDO_USER}/" launcher/50-atomwatch.rules > /etc/polkit-1/rules.d/50-atomwatch.rules && \
+	  chmod 0644 /etc/polkit-1/rules.d/50-atomwatch.rules && echo "Allowed $${SUDO_USER} to keep the device awake."; fi
 	@echo "Installed. ATOMWATCH appears in the launcher within a few seconds."
 
 uninstall:
-	rm -f $(APPL)/bin/atomwatch $(APPL)/share/images/atomwatch_100.png $(APPL)/applications/atomwatch.desktop
+	rm -f $(APPL)/bin/atomwatch $(APPL)/share/images/atomwatch_100.png $(APPL)/applications/atomwatch.desktop /etc/polkit-1/rules.d/50-atomwatch.rules
 
 clean:
 	rm -rf build atomwatch tests/out

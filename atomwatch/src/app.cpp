@@ -488,7 +488,7 @@ void App::draw(Canvas& c) {
                                                 "CAPITALS AND SMALL LETTERS COUNT AS THE SAME."); break; }
             drawTextEntry(c, "NAME THIS OWNER", opened() ? "ALL BEACONS WITH UUID " + beaconUuid(opened()->beacon).substr(0, 13) + "..." : std::string(), nameBuf_, "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL"); break;
         case Screen::SPAM: drawConfirm(c, "SPAM: " + std::to_string(store_.floodCount()) + " FAKE TAGS", "SOMEONE NEARBY IS FAKING TRACKERS.  ANY KEY"); break;
-        case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", exitNote_.empty() ? "OK:EXIT   P:POWER OFF THE DEVICE   OTHER KEY:STAY" : exitNote_); break;
+        case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", exitNote_.empty() ? "OK  EXIT THE APP\nP  POWER OFF\nOTHER KEY  STAY" : exitNote_); break;
         case Screen::POWER_OFF: drawConfirm(c, "SHUTTING DOWN", "WHEN THE SCREEN GOES DARK, SWITCH THE POWER OFF"); break;
     }
 }

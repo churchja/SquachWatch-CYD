@@ -50,26 +50,33 @@ static int usage() {
 // `systemd-inhibit` lock in a helper that ends by itself when this process does.
 class KeepAwake {
 public:
-    // Empty on success, else why it could not be done.
+    // Empty on success, else why it could not be done; `got` then says what was granted.
+    // The full request stops suspend and idle-sleep. Without permission for that, the lesser one
+    // stops only the idle timer, which any user may do. It never asks for a password: there is
+    // no one to type it when the app is started from the launcher.
     std::string start() {
         const char* tool = nullptr;
         for (const char* p : {"/usr/bin/systemd-inhibit", "/bin/systemd-inhibit"}) if (access(p, X_OK) == 0) { tool = p; break; }
         if (!tool) return "systemd-inhibit is not installed";
         const std::string me = "--pid=" + std::to_string((long)getpid());
-        pid_ = fork();
-        if (pid_ < 0) return "could not start a helper";
-        if (pid_ == 0) {
-            const int nul = ::open("/dev/null", O_RDWR);
-            if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
-            execl(tool, "systemd-inhibit", "--what=sleep:idle", "--who=ATOMWATCH", "--why=Scanning for devices", "--mode=block",
-                  "tail", me.c_str(), "-f", "/dev/null", (char*)nullptr);
-            _exit(127);
+        for (const char* what : {"--what=sleep:idle", "--what=idle"}) {
+            pid_ = fork();
+            if (pid_ < 0) return "could not start a helper";
+            if (pid_ == 0) {
+                const int nul = ::open("/dev/null", O_RDWR);
+                if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+                execl(tool, "systemd-inhibit", "--no-ask-password", what, "--who=ATOMWATCH", "--why=Scanning for devices", "--mode=block",
+                      "tail", me.c_str(), "-f", "/dev/null", (char*)nullptr);
+                _exit(127);
+            }
+            usleep(700000);                             // a refusal shows up at once
+            int st;
+            if (waitpid(pid_, &st, WNOHANG) == 0) { got = std::strcmp(what, "--what=idle") == 0 ? "idle-sleep only" : "suspend and idle-sleep"; return ""; }
+            pid_ = -1;
         }
-        usleep(500000);                                 // a refusal shows up at once
-        int st;
-        if (waitpid(pid_, &st, WNOHANG) == pid_) { pid_ = -1; return "the system refused the request (exit " + std::to_string(WIFEXITED(st) ? WEXITSTATUS(st) : -1) + ")"; }
-        return "";
+        return "the system refused both requests";
     }
+    std::string got;
     ~KeepAwake() { if (pid_ > 0) { kill(pid_, SIGTERM); waitpid(pid_, nullptr, 0); } }
 private:
     pid_t pid_ = -1;
@@ -152,7 +159,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     KeepAwake awake;
     if (live) {
         const std::string no = awake.start();
-        if (no.empty()) std::fprintf(stderr, "atomwatch: the system will not sleep while this runs\n");
+        if (no.empty()) std::fprintf(stderr, "atomwatch: kept awake while this runs (%s blocked)\n", awake.got.c_str());
         else std::fprintf(stderr, "atomwatch: cannot keep the system awake: %s\n", no.c_str());
     }
 
@@ -606,7 +613,7 @@ int main(int argc, char** argv) {
     if (cmd == "selftest") return selfTest();
     if (cmd == "awake") {                               // try the keep-awake request and say how it went
         KeepAwake k; const std::string no = k.start();
-        if (no.empty()) std::printf("keep awake: granted. While ATOMWATCH runs the system will not suspend or idle-sleep.\n");
+        if (no.empty()) std::printf("keep awake: granted (%s blocked)%s\n", k.got.c_str(), k.got == "idle-sleep only" ? ". For the full lock, run: sudo make install" : ".");
         else std::printf("keep awake: NOT granted: %s\n", no.c_str());
         return no.empty() ? 0 : 1;
     }
@@ -718,7 +725,7 @@ int main(int argc, char** argv) {
         else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"}, {"MY ALERTS", "2 SET  >"},
                                                          {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
-        else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK:EXIT   P:POWER OFF THE DEVICE   OTHER KEY:STAY");
+        else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK  EXIT THE APP\nP  POWER OFF\nOTHER KEY  STAY");
         else return usage();
         if (!c.writePng(out)) { std::fprintf(stderr, "atomwatch: cannot write %s\n", out.c_str()); return 1; }
         std::printf("%s %dx%d %08x\n", screen.c_str(), Canvas::W, Canvas::H, c.hash());

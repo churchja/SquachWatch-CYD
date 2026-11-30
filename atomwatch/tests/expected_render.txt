@@ -9,4 +9,4 @@ beacon 320x170 8f163611
 beaconinfo 320x170 e718ee36
 name 320x170 47cdaadf
 settings 320x170 b4540a6d
-confirm 320x170 9264ca0d
+confirm 320x170 56283bd5

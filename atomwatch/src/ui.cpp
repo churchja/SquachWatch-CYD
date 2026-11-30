@@ -294,10 +294,35 @@ void drawTextEntry(Canvas& c, const std::string& title, const std::string& about
     c.scanlines();
 }
 
+// `hint` is one short line under the question, or several choices separated by line breaks,
+// which are drawn large, one to a line.
 void drawConfirm(Canvas& c, const std::string& question, const std::string& hint) {
     c.clear(BG);
-    c.rect(20, 40, Canvas::W - 40, 90, GREEN); c.rect(21, 41, Canvas::W - 42, 88, GREEN);
-    c.textCenter(Canvas::W / 2, 62, question, GREEN, 2);
-    c.textCenter(Canvas::W / 2, 98, hint, SOFT, 1);
+    std::vector<std::string> lines;
+    for (size_t at = 0; at <= hint.size(); ) {
+        const size_t nl = hint.find('\n', at);
+        lines.push_back(hint.substr(at, nl == std::string::npos ? std::string::npos : nl - at));
+        if (nl == std::string::npos) break;
+        at = nl + 1;
+    }
+    const int x0 = 8, w = Canvas::W - 16;               // the frame, well clear of everything inside it
+    if (lines.size() > 1) {
+        const int rowH = 24, h = 46 + rowH * (int)lines.size(), y0 = (Canvas::H - h) / 2;
+        c.rect(x0, y0, w, h, GREEN); c.rect(x0 + 1, y0 + 1, w - 2, h - 2, GREEN);
+        c.textCenter(Canvas::W / 2, y0 + 12, question, GREEN, 2);
+        c.hline(x0 + 12, y0 + 34, w - 24, DIM);
+        for (size_t i = 0; i < lines.size(); i++) {
+            // "KEY  what it does": the key in amber, the rest in green, in two columns
+            const size_t gap = lines[i].find("  ");
+            const int y = y0 + 44 + rowH * (int)i;
+            if (gap == std::string::npos) { c.text(x0 + 20, y, lines[i], GREEN, 2); continue; }
+            c.text(x0 + 20, y, lines[i].substr(0, gap), AMBER, 2);
+            c.text(x0 + 140, y, lines[i].substr(lines[i].find_first_not_of(' ', gap)), GREEN, 2);
+        }
+    } else {
+        c.rect(x0, 40, w, 90, GREEN); c.rect(x0 + 1, 41, w - 2, 88, GREEN);
+        c.textCenter(Canvas::W / 2, 62, question, GREEN, 2);
+        c.textCenter(Canvas::W / 2, 98, hint, SOFT, 1);
+    }
     c.scanlines();
 }
