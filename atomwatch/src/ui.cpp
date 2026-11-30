@@ -105,7 +105,7 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
     c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  L:LISTS  S:SETTINGS  ESC:EXIT" : "OK:ALL DEVICES  L:LISTS  S:SETTINGS  ESC:EXIT");
+    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  D:SCAN  L:LISTS  S:SET  ESC:EXIT" : "OK:ALL DEVICES  D:SCAN  L:LISTS  S:SET  ESC:EXIT");
     c.scanlines();
 }
 
@@ -128,7 +128,7 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
         c.text(198, y + 4, clip(upper(titleOf(k)), 12), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
-    if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : "NO DEVICES NEARBY", SOFT, 2);
+    if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : title == "WI-FI" ? "NO WI-FI HEARD YET" : title == "BLUETOOTH" ? "NO BLUETOOTH HEARD YET" : "NO DEVICES NEARBY", SOFT, 2);
     if (u.logTop > 0) c.text(Canvas::W - 12, 25, "^", SOFT, 1);                                   // more above
     if (u.logTop + rows < (int)f.size()) c.text(Canvas::W - 12, Canvas::H - 24, "v", SOFT, 1);     // more below
     footer(c, "LEFT/RIGHT:OTHER LISTS  OK:OPEN CARD  ESC:BACK");

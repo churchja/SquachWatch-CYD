@@ -1,5 +1,5 @@
 boot 320x170 0d33903c
-home 320x170 e3785004
+home 320x170 ceacada4
 log 320x170 d6f4d26f
 alert 320x170 ca0a8f36
 hunt 320x170 09a9371a

@@ -30,7 +30,7 @@ letters work as arrows with or without `Fn`, and holding one repeats it.
 | --- | --- | --- |
 | Boot | Starting the app | Any key: home. It waits for you; an alert that arrives meanwhile shows afterwards |
 | Home (radar) | From boot, or `ESC` from the lists, settings or a card | `OK` the newest contact's card (with nothing flagged: the list of all devices), `L` lists, `S` settings, `ESC` asks to exit |
-| Lists | `L` on home | Three lists: FLAGGED, ALL DEVICES, IGNORED. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
+| Lists | `L` on home, or `D` for the scan view | Five lists: FLAGGED, ALL DEVICES, WI-FI, BLUETOOTH, IGNORED. `D` on home opens WI-FI directly: every network and Bluetooth device heard, strongest first. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
 | Card | `OK` on home or in a list, or by itself when something new is flagged | Arrows step to the next or previous device's card, `H` hunt, `W` watch on or off, `I` ignore (on an ignored device: stop ignoring), `M` more info, `ESC` or `OK` close. Other keys do nothing |
 | Hunt, More info | `H` or `M` on a card | Any key: back to the card |
 | Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
@@ -165,8 +165,9 @@ detection research this builds on. See `../LICENSE`.
 ## Sound
 
 Every sound is synthesized inside the app (`src/sound.cpp`): no recordings, and
-nothing taken from any game. They are written as small WAV files to
-`~/.config/atomwatch/sounds/` at start and played with `aplay`.
+nothing taken from any game. One audio stream to the built-in speaker (the
+first sound card that is not HDMI) is opened at start through `aplay` and kept
+running, so short clicks are not lost while the sound chip wakes.
 
 | Sound | When |
 |---|---|

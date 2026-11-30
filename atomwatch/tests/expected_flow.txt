@@ -34,11 +34,15 @@ press W (watch)                    -> CARD             flagged=7 row=1
 press H (hunt)                     -> HUNT             flagged=7 row=1
 press ESC                          -> CARD             flagged=7 row=1
 press ESC                          -> LOG ALL DEVICES  flagged=7 row=1
+press right (wi-fi)                -> LOG WI-FI        flagged=7 row=0
+press right (bluetooth)            -> LOG BLUETOOTH    flagged=7 row=0
 press right (ignored)              -> LOG IGNORED      flagged=7 row=0
 press OK (open the ignored device) -> CARD             flagged=7 row=0
 press I (stop ignoring)            -> CARD             flagged=8 row=0
 press ESC                          -> LOG IGNORED      flagged=8 row=0
 press right (flagged)              -> LOG FLAGGED      flagged=8 row=0
+press ESC                          -> HOME             flagged=8 row=0
+press D (scan view)                -> LOG WI-FI        flagged=8 row=0
 press ESC                          -> HOME             flagged=8 row=0
 press S (settings)                 -> SETTINGS         flagged=8 row=0
 press down                         -> SETTINGS         flagged=8 row=0
@@ -52,5 +56,5 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
 press OK                           -> (left the app)   flagged=8 row=0
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
-sounds: click=18 clack=21 tick=2 alert=1 danger=0
+sounds: click=18 clack=23 tick=2 alert=1 danger=0
 saves=5 alert_seconds=15 ignored=0 watched=0

@@ -31,8 +31,8 @@ if diff -u tests/expected_iwparse.txt tests/out/iwparse.txt; then echo "PASS wif
 : > tests/out/sound.txt
 for s in click clack tick alert danger; do
     $bin sound $s tests/out/$s.wav >> tests/out/sound.txt
-    hdr=$(od -An -tx1 -j20 -N8 tests/out/$s.wav | tr -d ' \n')      # PCM, 1 channel, 22050 Hz
-    if [ "$hdr" = "0100010022560000" ]; then echo "PASS wav $s"; else echo "FAIL wav $s"; fail=1; fi
+    hdr=$(od -An -tx1 -j20 -N8 tests/out/$s.wav | tr -d ' \n')      # PCM, 1 channel, 48000 Hz
+    if [ "$hdr" = "0100010080bb0000" ]; then echo "PASS wav $s"; else echo "FAIL wav $s"; fail=1; fi
 done
 if diff -u tests/expected_sound.txt tests/out/sound.txt; then echo "PASS sounds"; else echo "FAIL sounds"; fail=1; fi
 

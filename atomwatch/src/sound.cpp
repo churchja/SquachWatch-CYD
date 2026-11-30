@@ -121,44 +121,70 @@ static std::string pickDevice() {
     return found;
 }
 
-bool Sound::open(const std::string& dir, std::string& err) {
+bool Sound::open(const std::string&, std::string& err) {
     device_ = pickDevice();
-    for (const char* p : {"/usr/bin/aplay", "/bin/aplay", "/usr/local/bin/aplay"}) if (access(p, X_OK) == 0) { player_ = p; break; }
+    if (const char* e = getenv("ATOMWATCH_PLAYER")) player_ = e;        // a stand-in for aplay, for testing
+    else for (const char* p : {"/usr/bin/aplay", "/bin/aplay", "/usr/local/bin/aplay"}) if (access(p, X_OK) == 0) { player_ = p; break; }
     if (player_.empty()) { err = "aplay is not installed (sudo apt install alsa-utils)"; return false; }
-    if (dir.empty()) { err = "nowhere to keep the sound files"; return false; }
-    dir_ = dir + "/sounds";
-    mkdir(dir_.c_str(), 0755);
-    for (int i = 0; i < (int)Sfx::COUNT; i++)
-        if (!writeWav(dir_ + "/" + sfxName((Sfx)i) + ".wav", synth((Sfx)i))) { err = "cannot write to " + dir_; return false; }
+    for (int i = 0; i < (int)Sfx::COUNT; i++) bank_[i] = synth((Sfx)i);
+    int fds[2];
+    if (pipe(fds) != 0) { err = "cannot make a pipe"; return false; }
+    std::signal(SIGPIPE, SIG_IGN);                      // if the player dies, writes fail instead of killing the app
+    child_ = fork();
+    if (child_ < 0) { close(fds[0]); close(fds[1]); err = "cannot start the player"; return false; }
+    if (child_ == 0) {
+        dup2(fds[0], 0); close(fds[0]); close(fds[1]);
+        const int nul = ::open("/dev/null", O_RDWR);
+        if (nul >= 0) { dup2(nul, 1); if (!verbose) dup2(nul, 2); }
+        // Raw 16-bit stereo at 48 kHz, with a short buffer so a key click is heard as the key goes down.
+        if (!device_.empty()) execl(player_.c_str(), "aplay", "-q", "-D", device_.c_str(), "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-B", "80000", "-", (char*)nullptr);
+        else execl(player_.c_str(), "aplay", "-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "-B", "80000", "-", (char*)nullptr);
+        _exit(127);
+    }
+    close(fds[0]); pipe_ = fds[1];
+    fcntl(pipe_, F_SETPIPE_SZ, 4096);                   // a small pipe: sound waits in the mixer, not in a queue
     ready_ = true;
+    thread_ = std::thread([this] { feed(); });
     return true;
 }
 
-bool Sound::busy() {
-    if (child_ <= 0) return false;
-    int st;
-    if (waitpid(child_, &st, WNOHANG) == 0) return true;
-    child_ = -1;
-    return false;
+void Sound::feed() {
+    const int frames = 480;                             // 10 ms at a time
+    std::vector<int16_t> block(frames * 2);
+    while (!stop_) {
+        std::vector<int32_t> mix(frames, 0);
+        {
+            std::lock_guard<std::mutex> g(lock_);
+            for (Voice& v : voices_)
+                for (int i = 0; i < frames && v.pos < v.pcm->size(); i++) mix[i] += (*v.pcm)[v.pos++];
+            size_t keep = 0;
+            for (const Voice& v : voices_) if (v.pos < v.pcm->size()) voices_[keep++] = v;
+            voices_.resize(keep);
+        }
+        for (int i = 0; i < frames; i++) {
+            const int32_t x = mix[i] > 32767 ? 32767 : mix[i] < -32768 ? -32768 : mix[i];
+            block[2 * i] = block[2 * i + 1] = (int16_t)x;
+        }
+        // The write blocks until the player has room, which paces this loop to real time.
+        const char* p = (const char*)block.data(); size_t left = block.size() * 2;
+        while (left > 0 && !stop_) {
+            const ssize_t n = write(pipe_, p, left);
+            if (n <= 0) { ready_ = false; return; }     // the player has gone; fall silent
+            p += n; left -= (size_t)n;
+        }
+    }
 }
 
 void Sound::play(Sfx s) {
-    if (!ready_) return;
-    const bool loud = s == Sfx::ALERT || s == Sfx::DANGER;
-    if (busy()) {
-        if (!loud || childLoud_) return;               // never talk over an alert; small sounds give way
-        kill(child_, SIGTERM); waitpid(child_, nullptr, 0); child_ = -1;
-    }
-    const std::string file = dir_ + "/" + sfxName(s) + ".wav";
-    const pid_t pid = fork();
-    if (pid == 0) {
-        const int nul = ::open("/dev/null", O_RDWR);
-        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); if (!verbose) dup2(nul, 2); }
-        if (!device_.empty()) execl(player_.c_str(), "aplay", "-q", "-D", device_.c_str(), file.c_str(), (char*)nullptr);
-        else execl(player_.c_str(), "aplay", "-q", file.c_str(), (char*)nullptr);
-        _exit(127);
-    }
-    if (pid > 0) { child_ = pid; childLoud_ = loud; }
+    if (!ready_ || (int)s < 0 || (int)s >= (int)Sfx::COUNT) return;
+    std::lock_guard<std::mutex> g(lock_);
+    if (voices_.size() >= 6) voices_.erase(voices_.begin());           // a held key must not pile sounds up
+    voices_.push_back(Voice{&bank_[(int)s], 0});
 }
 
-Sound::~Sound() { if (child_ > 0) { kill(child_, SIGTERM); waitpid(child_, nullptr, 0); } }
+Sound::~Sound() {
+    stop_ = true;
+    if (pipe_ >= 0) close(pipe_);
+    if (thread_.joinable()) thread_.join();
+    if (child_ > 0) { kill(child_, SIGTERM); waitpid(child_, nullptr, 0); }
+}

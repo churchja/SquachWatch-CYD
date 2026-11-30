@@ -248,11 +248,15 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("H (hunt)", Key::H);
     press("ESC", Key::BACK);
     press("ESC", Key::BACK);
+    press("right (wi-fi)", Key::RIGHT);
+    press("right (bluetooth)", Key::RIGHT);
     press("right (ignored)", Key::RIGHT);
     press("OK (open the ignored device)", Key::OK);
     press("I (stop ignoring)", Key::I);                          // the card stays; it is flagged again
     press("ESC", Key::BACK);
     press("right (flagged)", Key::RIGHT);
+    press("ESC", Key::BACK);
+    press("D (scan view)", Key::D);                              // straight to what the radios hear
     press("ESC", Key::BACK);
     press("S (settings)", Key::S);
     press("down", Key::DOWN); press("down", Key::DOWN); press("OK (change alert time)", Key::OK);
@@ -354,7 +358,8 @@ int main(int argc, char** argv) {
             snd.verbose = true;
             std::printf("playing %s on %s\n", argv[2], snd.device().empty() ? "the system default output" : snd.device().c_str());
             std::fflush(stdout);
-            snd.play((Sfx)i); usleep(1800000); return 0;
+            usleep(700000);                             // let the sound chip wake
+            snd.play((Sfx)i); usleep(2000000); return 0;
         }
         return usage();
     }
