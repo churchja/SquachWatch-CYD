@@ -13,7 +13,8 @@ yet, so treat the first print as a fit test.
 | File | What | Filament slots |
 | --- | --- | --- |
 | `atomwatch_case_tray.3mf` | Tray, hinge posts, two snap latches | 1 blue PLA |
-| `atomwatch_case_lid.3mf` | Lid with an empty 40 mm x 1 mm emblem recess and raised artwork: atom logo, winged emblem, bee | 1 blue PLA, 2 yellow PLA, 3 black matte PLA, 4 white PLA |
+| `atomwatch_case_lid.3mf` | Lid with the atom logo and winged emblem set flush into the top, an empty 40 mm x 1 mm emblem recess, and a bee-shaped pocket | 1 blue PLA, 2 yellow PLA, 3 black matte PLA |
+| `atomwatch_bee_insert.3mf` | The bee, 18 mm, printed on its own: drops into the lid pocket and stands up to 0.8 mm proud | 2 yellow PLA, 3 black matte PLA, 4 white PLA |
 | `atomwatch_emblem_blank.3mf` | A plain 39.6 mm x 1.0 mm disc that sits flush in the recess: a base for any emblem | 1 blue PLA |
 | `badge/` | An earlier badge build. The badge that fits the recess prints separately. | |
 
@@ -70,8 +71,12 @@ Opening positions come from M5Stack's published `CardputerZero.stl`.
 
 ## Lid artwork
 
-`lid_art.py` draws the three raised pieces on the lid and `bee_print.svgfrag` is
-the bee's source drawing. The colours never overlap, and each stands at its own
-height above the lid: white 0.4 mm, yellow 0.6 mm, black 0.8 mm. The bee is
-18 mm long, the size at which its thinnest lines are still a full nozzle width.
-The lid needs all four filaments, so expect more colour changes than the tray.
+`lid_art.py` draws the artwork and `bee_print.svgfrag` is the bee's source drawing.
+
+- **Atom logo and winged emblem** are part of the lid print, as colour 0.6 mm
+  deep in the top face. Nothing stands above the lid, so it prints without
+  supports; the colour changes happen only in the last three layers.
+- **Bee** is a separate print. Its 1 mm black base fills a bee-shaped pocket in
+  the lid's front-left corner with 0.15 mm of room all round, and the drawing
+  stands on top: white 0.4 mm, yellow 0.6 mm, black 0.8 mm. A dab of glue holds
+  it; a small hole under the pocket lets you push it back out.

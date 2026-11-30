@@ -5,7 +5,8 @@ Two prints, both written as Bambu Studio 3MF projects:
 
     atomwatch_case_tray.3mf   tray with hinge posts and two snap latches
     atomwatch_case_lid.3mf    chamfered lid with an EMPTY 40 mm x 1 mm emblem recess,
-                              plus raised artwork in yellow, black and white (atom logo, winged emblem, bee)
+                              with the atom logo and winged emblem set flush into the top, and a pocket for the bee insert
+    atomwatch_bee_insert.3mf  the bee, printed separately and dropped into that pocket
     atomwatch_emblem_blank.3mf  a plain 39.6 mm x 1 mm disc for that recess
 
 The lid hinges on the rear edge. Each hinge is one post on the tray and one
@@ -28,7 +29,6 @@ import zipfile
 
 import numpy as np
 import lid_art
-import manifold3d
 import trimesh
 from shapely import affinity
 from shapely.geometry import MultiPoint, Point, Polygon
@@ -98,10 +98,11 @@ def box(x0, x1, y0, y1, z0, z1):
 def extrude(poly, z0, z1):
     m = trimesh.creation.extrude_polygon(poly, z1 - z0)
     if not m.is_watertight:
-        # Outlines with holes that nearly touch can triangulate with a gap; manifold closes them.
-        rings = [np.array(r.coords[:-1]) for r in [poly.exterior] + list(poly.interiors)]
-        solid = manifold3d.CrossSection(rings, manifold3d.FillRule.EvenOdd).extrude(z1 - z0).to_mesh()
-        m = trimesh.Trimesh(vertices=np.array(solid.vert_properties)[:, :3], faces=np.array(solid.tri_verts))
+        # Points a few microns apart leave the triangulation with a gap; merging them closes it.
+        for tol in (0.005, 0.01, 0.02):
+            m = trimesh.creation.extrude_polygon(poly.simplify(tol), z1 - z0)
+            if m.is_watertight:
+                break
     m.apply_translation((0, 0, z0))
     return m
 
@@ -194,18 +195,50 @@ def atom_shape():
     return unary_union(parts)
 
 
-ART_H = {"white": 0.4, "yellow": 0.6, "black": 0.8}    # raised height of each colour, mm
+ART_ORDER = {"white": 0.4, "yellow": 0.6, "black": 0.8}  # bee insert: raised height of each colour above its base, mm
 ART_SLOT = {"yellow": 2, "black": 3, "white": 4}
+INLAY_D = 0.6                # atom and winged emblem: colour set this deep into the lid, flush with its top
 EMBLEM_C = (74.6, 27.0)
 BEE_C, BEE_LEN = (11.0, 11.2), 18.0
+BEE_RIM = 0.7                # black border of the bee insert around the drawing
+BEE_FIT = 0.15               # gap all round between the insert and its pocket
+BEE_POCKET_D = 1.0           # same depth as the emblem recess
+BEE_PUSH_R = 1.5
 
 
-def build_accents():
-    """Raised lid artwork, one mesh per filament colour: atom, winged emblem, bee."""
+def _polys(g):
+    return [q for q in (g.geoms if hasattr(g, "geoms") else [g]) if q.geom_type == "Polygon" and q.area > 0.01]
+
+
+def bee_outline(cx, cy, grow):
+    """The bee's silhouette with its holes filled, grown by `grow` and rounded, so it prints and fits cleanly."""
+    sil = unary_union([Polygon(q.exterior) for _, g in lid_art.bee(cx, cy, BEE_LEN) for q in _polys(g)])
+    return _polys(sil.buffer(grow + 0.8, quad_segs=12).buffer(-0.8, quad_segs=12))
+
+
+def build_inlays():
+    """Atom and winged emblem as colour set into the lid's top face: {colour: mesh}."""
     zt = ZR + LID_T
-    paint = lid_art.atom(ATOM_C[0], ATOM_C[1], ATOM_R) + lid_art.emblem(*EMBLEM_C) + lid_art.bee(BEE_C[0], BEE_C[1], BEE_LEN)
-    regions = lid_art.resolve(paint, ART_H)
-    return {c: trimesh.util.concatenate([extrude(p, zt, zt + ART_H[c]) for p in regions[c]]) for c in ("yellow", "black", "white")}
+    regions = lid_art.resolve(lid_art.atom(ATOM_C[0], ATOM_C[1], ATOM_R) + lid_art.emblem(*EMBLEM_C), ART_ORDER)
+    footprint = unary_union([p for c in regions for p in regions[c]]).buffer(0.02)
+    cutter = trimesh.util.concatenate([extrude(p, zt - INLAY_D, zt + 1) for p in _polys(footprint)])
+    parts = {c: trimesh.util.concatenate([extrude(p, zt - INLAY_D, zt) for p in regions[c]]) for c in ("yellow", "black")}
+    return parts, cutter
+
+
+def bee_pocket():
+    zt = ZR + LID_T
+    return [extrude(p, zt - BEE_POCKET_D, zt + 1) for p in bee_outline(BEE_C[0], BEE_C[1], BEE_RIM)] + \
+           [cyl_z(BEE_C[0] - 2.0, BEE_C[1] - 1.5, BEE_PUSH_R, ZR - 1, zt)]
+
+
+def build_bee_insert():
+    """The bee as its own print: a black base that fills the lid pocket, the drawing raised on top."""
+    base = trimesh.util.concatenate([extrude(p, 0, BEE_POCKET_D) for p in bee_outline(0, 0, BEE_RIM - BEE_FIT)])
+    regions = lid_art.resolve(lid_art.bee(0, 0, BEE_LEN), ART_ORDER)
+    tops = {c: trimesh.util.concatenate([extrude(p, BEE_POCKET_D, BEE_POCKET_D + ART_ORDER[c]) for p in regions[c]])
+            for c in ("yellow", "black", "white")}
+    return base, tops
 
 
 # ---- Bambu Studio 3MF -------------------------------------------------------
@@ -292,7 +325,7 @@ def rotate_lid(mesh, degrees):
 
 def report(tray, lid, accents, device_path):
     ok = True
-    for name, m in [("tray", tray), ("lid", lid)] + [("art " + c, m) for c, m in accents.items()]:
+    for name, m in [("tray", tray), ("lid", lid)] + list(accents.items()):
         tight = all(b.is_watertight for b in m.split(only_watertight=False))
         ok &= tight
         print("%-8s %6d triangles  size %s mm  volume %8.1f mm3  watertight=%s"
@@ -324,20 +357,32 @@ def main():
     ap.add_argument("--stl-dir", help="also write plain STLs here, in device coordinates")
     args = ap.parse_args()
 
-    tray, lid, accents = build_tray(), build_lid(), build_accents()
+    tray, lid = build_tray(), build_lid()
+    inlay, inlay_cutter = build_inlays()
+    lid = cut(lid, inlay_cutter, *bee_pocket())
+    bee_base, bee_tops = build_bee_insert()
+    accents = {"inlay yellow": inlay["yellow"], "inlay black": inlay["black"], "bee base": bee_base,
+               "bee yellow": bee_tops["yellow"], "bee black": bee_tops["black"], "bee white": bee_tops["white"]}
     ok = report(tray, lid, accents, args.device)
 
     t, = on_bed([tray])
     write_bambu_3mf(os.path.join(HERE, "atomwatch_case_tray.3mf"), "ATOMWATCH case tray",
                     [("Tray (blue PLA)", t, 1)],
                     "Tray for the M5Stack CardputerZero. Print as placed, no supports. Slot 1 blue PLA.")
-    l, ay, ab, aw = on_bed([lid, accents["yellow"], accents["black"], accents["white"]])
+    l, ay, ab = on_bed([lid, inlay["yellow"], inlay["black"]])
     write_bambu_3mf(os.path.join(HERE, "atomwatch_case_lid.3mf"), "ATOMWATCH case lid",
-                    [("Lid (blue PLA)", l, 1), ("Artwork, yellow (PLA)", ay, ART_SLOT["yellow"]),
-                     ("Artwork, black (matte PLA)", ab, ART_SLOT["black"]), ("Artwork, white (PLA)", aw, ART_SLOT["white"])],
-                    "Hinged lid with a 40 mm x 1 mm badge recess and raised artwork: atom logo, winged emblem, bee. "
-                    "Print as placed, underside down, no supports. Slot 1 blue PLA, 2 yellow PLA, 3 black matte PLA, "
-                    "4 white PLA. The badge prints separately and drops into the recess.")
+                    [("Lid (blue PLA)", l, 1), ("Atom and emblem, yellow (PLA)", ay, ART_SLOT["yellow"]),
+                     ("Emblem, black (matte PLA)", ab, ART_SLOT["black"])],
+                    "Hinged lid. The atom logo and winged emblem are colour set flush into the top face: nothing is raised. "
+                    "A 40 mm x 1 mm recess takes the round badge and a bee-shaped pocket, 1 mm deep, takes the bee insert; "
+                    "both print separately. Print as placed, underside down, no supports. "
+                    "Slot 1 blue PLA, 2 yellow PLA, 3 black matte PLA.")
+    bb, by, bk, bw = on_bed([bee_base, bee_tops["yellow"], bee_tops["black"], bee_tops["white"]])
+    write_bambu_3mf(os.path.join(HERE, "atomwatch_bee_insert.3mf"), "ATOMWATCH bee insert",
+                    [("Base (black matte PLA)", bb, ART_SLOT["black"]), ("Yellow (PLA)", by, ART_SLOT["yellow"]),
+                     ("Outline and stripes (black matte PLA)", bk, ART_SLOT["black"]), ("Wings and eyes (white PLA)", bw, ART_SLOT["white"])],
+                    "The bee, 18 mm long. A 1 mm black base drops into the pocket in the lid's front-left corner; the drawing "
+                    "stands up to 0.8 mm above the lid. Print flat as placed, no supports. Slot 2 yellow, 3 black matte, 4 white.")
     blank = cyl_z(0.0, 0.0, EMBLEM_R, 0.0, RECESS_DEPTH)
     write_bambu_3mf(os.path.join(HERE, "atomwatch_emblem_blank.3mf"), "ATOMWATCH emblem blank",
                     [("Emblem blank (39.6 x 1.0 mm)", blank, 1)],
@@ -345,9 +390,14 @@ def main():
                     "Build any emblem on top of it, or print it as is.")
     if args.stl_dir:
         os.makedirs(args.stl_dir, exist_ok=True)
-        for name, m in [("tray", tray), ("lid", lid)] + [("art_" + c, m) for c, m in accents.items()]:
-            m.export(os.path.join(args.stl_dir, name + ".stl"))
-    print("wrote atomwatch_case_tray.3mf, atomwatch_case_lid.3mf and atomwatch_emblem_blank.3mf")
+        zt = ZR + LID_T
+        placed = dict(accents)
+        for name in ("bee base", "bee yellow", "bee black", "bee white"):   # the insert, seated in its pocket
+            placed[name] = accents[name].copy()
+            placed[name].apply_translation((BEE_C[0], BEE_C[1], zt - BEE_POCKET_D))
+        for name, m in [("tray", tray), ("lid", lid)] + list(placed.items()):
+            m.export(os.path.join(args.stl_dir, name.replace(" ", "_") + ".stl"))
+    print("wrote atomwatch_case_tray.3mf, atomwatch_case_lid.3mf, atomwatch_bee_insert.3mf and atomwatch_emblem_blank.3mf")
     raise SystemExit(0 if ok else 1)
 
 
