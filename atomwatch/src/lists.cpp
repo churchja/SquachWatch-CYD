@@ -53,6 +53,25 @@ bool saveMarks(const ContactStore& store, const std::string& path) {
     return std::rename(tmp.c_str(), path.c_str()) == 0;     // replace in one step, so a crash cannot leave half a file
 }
 
+bool loadPatterns(ContactStore& store, const std::string& path) {
+    std::ifstream in(path);
+    if (!in) return false;
+    std::vector<std::string> p; std::string line;
+    while (std::getline(in, line)) { while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back(); if (!line.empty()) p.push_back(line.substr(0, 16)); }
+    store.setPatterns(p);
+    return true;
+}
+bool savePatterns(const ContactStore& store, const std::string& path) {
+    const std::string tmp = path + ".tmp";
+    {
+        std::ofstream out(tmp, std::ios::trunc);
+        if (!out) return false;
+        for (const std::string& p : store.patterns()) out << p << '\n';
+        if (!out.flush()) return false;
+    }
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
 bool loadBeaconLabels(ContactStore& store, const std::string& path) {
     std::ifstream in(path);
     if (!in) return false;

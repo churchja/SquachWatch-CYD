@@ -36,6 +36,8 @@ void parseIwScan(const std::string& text, uint32_t nowMs, std::vector<Observatio
         if (std::strncmp(p, "signal: ", 8) == 0) {
             double v = std::atof(p + 8); if (v < -127) v = -127; if (v > 0) v = 0;
             cur.rssi = (int8_t)v;
+        } else if (std::strncmp(p, "capability: ", 12) == 0) {
+            cur.security = std::strstr(p, "Privacy") ? 2 : 1;                      // the Privacy bit: encrypted or open
         } else if (std::strncmp(p, "SSID: ", 6) == 0) {
             cur.ssid = p + 6;
             if (cur.ssid.find("\\x00") != std::string::npos) cur.ssid.clear();     // a hidden network

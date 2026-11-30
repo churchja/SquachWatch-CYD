@@ -152,6 +152,7 @@ Key Keyboard::poll(int timeoutMs) {
                 {KEY_U,'U'},{KEY_V,'V'},{KEY_W,'W'},{KEY_X,'X'},{KEY_Y,'Y'},{KEY_Z,'Z'},{KEY_1,'1'},{KEY_2,'2'},{KEY_3,'3'},{KEY_4,'4'},
                 {KEY_5,'5'},{KEY_6,'6'},{KEY_7,'7'},{KEY_8,'8'},{KEY_9,'9'},{KEY_0,'0'},{KEY_SPACE,' '},{KEY_MINUS,'-'},
                 {KEY_BACKSPACE,'\b'},{KEY_DELETE,'\b'},
+                {KEY_SLASH,'?'},{KEY_DOT,'.'},{KEY_EQUAL,'*'},{KEY_KPASTERISK,'*'},{KEY_APOSTROPHE,'*'},
             };
             lastChar_ = 0;
             for (const auto& e : KEYS) if (e.code == ev.code) { lastChar_ = e.ch; break; }

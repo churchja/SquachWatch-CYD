@@ -14,7 +14,7 @@
 
 class App {
 public:
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, SPAM, NAME, CONFIRM_EXIT };
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, MINE, SPAM, NAME, CONFIRM_EXIT };
     // The list screen shows one of six lists; left and right step between them.
     enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, BEACONS, IGNORED };
 
@@ -63,6 +63,8 @@ private:
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
     int setRow_ = 0, typeRow_ = 0;
+    int mineRow_ = 0; bool typingPattern_ = false; std::string typeError_;   // MY ALERTS: the slot being edited
+    std::vector<std::pair<std::string, std::string>> mineRows() const;
     std::string nameBuf_;                               // the name being typed for a beacon's owner
     uint32_t quietUntil_ = 0; int quietChoice_ = 0;    // QUIET FOR: every alert held off until this time
     uint32_t nextTick_ = 0;                             // hunt screen: when the next Geiger tick is due

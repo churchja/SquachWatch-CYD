@@ -41,6 +41,7 @@ const char* shortKind(DetectionType t) {
         case DetectionType::DEAUTH:
         case DetectionType::EVILTWIN:
         case DetectionType::HACKER:   return "ATTACK";
+        case DetectionType::MINE:     return "MY ALERT";
         case DetectionType::IBEACON:  return "BEACON";
         case DetectionType::LISTENER: return "SPEAKER";
         default:                      return "DEVICE";
@@ -236,6 +237,16 @@ void ContactStore::setSnooze(Radio r, const uint8_t* mac, uint32_t untilMs) {
 
 Heard ContactStore::ingest(const Observation& o) {
     Verdict v = classify(o);
+    if (o.radio == Radio::WIFI && v.type == DetectionType::UNKNOWN && !o.ssid.empty()) {
+        // An open network using the name of an encrypted one nearby: the classic rogue access point.
+        if (o.security == 1)
+            for (const Contact& c : contacts_)
+                if (c.radio == Radio::WIFI && c.security == 2 && c.name == o.ssid && std::memcmp(c.mac, o.mac, 6) != 0 &&
+                    o.tMs - c.lastMs <= TWIN_WINDOW_MS) { v.type = DetectionType::EVILTWIN; v.conf = Confidence::MED_CONF; v.label = "OPEN TWIN OF " + o.ssid; break; }
+        // One of the owner's own patterns.
+        if (v.type == DetectionType::UNKNOWN)
+            if (const std::string* p = matchPattern(o.ssid)) { v.type = DetectionType::MINE; v.conf = Confidence::HIGH_CONF; v.label = "MATCHES " + *p; }
+    }
     if (v.type != DetectionType::UNKNOWN && (typesOff_ >> (unsigned)v.type & 1u)) v = Verdict();
     const std::string heardName = nameIn(o);
     for (Contact& c : contacts_) {
@@ -243,6 +254,7 @@ Heard ContactStore::ingest(const Observation& o) {
         const uint32_t gap = o.tMs - c.lastMs;
         c.rssi = o.rssi; c.lastMs = o.tMs; c.seen++;
         if (!heardName.empty()) c.name = heardName;
+        if (o.security) c.security = o.security;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
@@ -260,7 +272,7 @@ Heard ContactStore::ingest(const Observation& o) {
     Contact c;
     std::memcpy(c.mac, o.mac, 6);
     c.radio = o.radio; c.type = v.type; c.conf = v.conf; c.label = v.label;
-    c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName;
+    c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName; c.security = o.security;
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);
     mergeRid(c, o); mergeBeacon(c, o); nameBeacon(c);
@@ -321,6 +333,42 @@ unsigned ContactStore::countRadio(Radio r) const {
 unsigned ContactStore::countType(DetectionType t) const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type == t; return n;
 }
+static char lowerCh(char ch) { return (ch >= 'A' && ch <= 'Z') ? (char)(ch + 32) : ch; }
+static bool globMatch(const char* p, const char* s) {
+    for (; *p; p++, s++) {
+        if (*p == '*') { for (const char* t = s; ; t++) { if (globMatch(p + 1, t)) return true; if (!*t) return false; } }
+        if (!*s) return false;
+        if (*p != '?' && lowerCh(*p) != lowerCh(*s)) return false;
+    }
+    return *s == 0;
+}
+bool ContactStore::patternOk(const std::string& p) {
+    int fixed = 0; for (char ch : p) fixed += ch != '*' && ch != '?' && ch != ' ';
+    return fixed >= 2;
+}
+bool ContactStore::patternMatches(const std::string& p, const std::string& name) {
+    if (!patternOk(p)) return false;
+    const bool wild = p.find('*') != std::string::npos || p.find('?') != std::string::npos;
+    return globMatch((wild ? p : p + "*").c_str(), name.c_str());       // plain text: names that start with it
+}
+const std::string* ContactStore::matchPattern(const std::string& name) const {
+    for (const std::string& p : patterns_) if (patternMatches(p, name)) return &p;
+    return nullptr;
+}
+void ContactStore::setPatterns(const std::vector<std::string>& p) {
+    patterns_.clear();
+    for (const std::string& x : p) if (patternOk(x) && patterns_.size() < MAX_PATTERNS) patterns_.push_back(x);
+    for (Contact& c : contacts_) {
+        if (c.radio != Radio::WIFI) continue;
+        const std::string* hit = c.name.empty() ? nullptr : matchPattern(c.name);
+        if (c.type == DetectionType::MINE && !hit) { c.type = DetectionType::UNKNOWN; c.label.clear(); }
+        else if (c.type == DetectionType::UNKNOWN && hit && !(typesOff_ >> (unsigned)DetectionType::MINE & 1u)) {
+            c.type = DetectionType::MINE; c.conf = Confidence::HIGH_CONF; c.label = "MATCHES " + *hit;
+        }
+        else if (c.type == DetectionType::MINE && hit) c.label = "MATCHES " + *hit;
+    }
+}
+
 void ContactStore::nameBeacon(Contact& c) const {
     c.beaconName.clear();
     if (!c.beacon.have) return;
@@ -366,6 +414,11 @@ const char* explainType(DetectionType t) {
             return "A network camera or video doorbell, recognised by its maker's address block.";
         case DetectionType::HACKER:
             return "Wireless audit or attack hardware, recognised by a signature it broadcasts about itself.";
+        case DetectionType::MINE:
+            return "A Wi-Fi network whose name matches one of your own MY ALERTS patterns.";
+        case DetectionType::EVILTWIN:
+            return "An open Wi-Fi network using the name of an encrypted one nearby. It may be a fake set up to get "
+                   "devices to join it. It can also be a harmless guest network, so check before trusting or blaming it.";
         case DetectionType::IBEACON:
             return "A proximity beacon, used by shops and venues to tell apps where a phone is.";
         case DetectionType::LISTENER:

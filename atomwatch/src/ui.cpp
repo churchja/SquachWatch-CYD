@@ -271,14 +271,15 @@ void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::strin
     c.scanlines();
 }
 
-void drawTextEntry(Canvas& c, const std::string& title, const std::string& about, const std::string& text, const std::string& hint) {
+void drawTextEntry(Canvas& c, const std::string& title, const std::string& about, const std::string& text, const std::string& hint,
+                   const std::string& help1, const std::string& help2) {
     c.clear(BG);
     header(c, title, "");
     c.text(6, 32, about, SOFT, 1);
     c.rect(6, 62, Canvas::W - 12, 34, GREEN);
     c.text(14, 68, text + "_", AMBER, 3);
-    c.text(6, 110, "LETTERS, NUMBERS, SPACE AND DASH. UP TO 12 CHARACTERS.", DIM, 1);
-    c.text(6, 122, "LEAVE IT EMPTY TO REMOVE THE NAME.", DIM, 1);
+    c.text(6, 110, help1, DIM, 1);
+    c.text(6, 122, help2, DIM, 1);
     footer(c, hint);
     c.scanlines();
 }

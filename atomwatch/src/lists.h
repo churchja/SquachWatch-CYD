@@ -13,6 +13,10 @@ std::string dataDir();
 bool loadMarks(ContactStore& store, const std::string& path);
 bool saveMarks(const ContactStore& store, const std::string& path);
 
+// MY ALERTS patterns, one per line.
+bool loadPatterns(ContactStore& store, const std::string& path);
+bool savePatterns(const ContactStore& store, const std::string& path);
+
 // The owner's names for beacon UUIDs, one per line: 32 hex characters, a space, the name.
 bool loadBeaconLabels(ContactStore& store, const std::string& path);
 bool saveBeaconLabels(const ContactStore& store, const std::string& path);

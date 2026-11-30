@@ -36,6 +36,8 @@ void drawInfo (Canvas& c, const UiCtx& u, const Contact* k);
 // A list of settings: name on the left, current value on the right, one row highlighted.
 void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected, const std::string& title = "SETTINGS");
 // One line of typing: a title, what it is about, the text so far with a cursor, and the keys.
-void drawTextEntry(Canvas& c, const std::string& title, const std::string& about, const std::string& text, const std::string& hint);
+void drawTextEntry(Canvas& c, const std::string& title, const std::string& about, const std::string& text, const std::string& hint,
+                   const std::string& help1 = "LETTERS, NUMBERS, SPACE AND DASH. UP TO 12 CHARACTERS.",
+                   const std::string& help2 = "LEAVE IT EMPTY TO REMOVE THE NAME.");
 // A yes/no question over the whole screen.
 void drawConfirm(Canvas& c, const std::string& question, const std::string& hint);

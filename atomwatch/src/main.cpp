@@ -118,7 +118,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     ContactStore store; Settings cfg; Canvas c;
 
     // Kept between runs, live mode only: settings, the ignore and watch lists, and a log of flagged contacts.
-    std::string marksPath, logPath, settingsPath, labelsPath;
+    std::string marksPath, logPath, settingsPath, labelsPath, patternsPath;
     if (live) {
         const std::string dir = dataDir();
         if (dir.empty()) std::fprintf(stderr, "atomwatch: no home directory to save to; lists, settings and log are off\n");
@@ -126,6 +126,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
             labelsPath = dir + "/beacons.txt"; loadBeaconLabels(store, labelsPath);
+            patternsPath = dir + "/myalerts.txt"; loadPatterns(store, patternsPath);
             loadSettings(cfg, settingsPath);
             store.setTypesOff(cfg.typesOff);
             if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on %s\n", sound.device().empty() ? "the system default output" : sound.device().c_str());
@@ -138,6 +139,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     App::Hooks hooks;
     hooks.saveLists = [&] {
         if (!marksPath.empty() && !saveMarks(store, marksPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", marksPath.c_str());
+        if (!patternsPath.empty() && !savePatterns(store, patternsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", patternsPath.c_str());
         if (!labelsPath.empty() && !saveBeaconLabels(store, labelsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", labelsPath.c_str());
     };
     hooks.saveSettings = [&] { if (!settingsPath.empty() && !saveSettings(cfg, settingsPath)) std::fprintf(stderr, "atomwatch: could not save %s\n", settingsPath.c_str()); };
@@ -288,6 +290,8 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("OK (plate cameras off)", Key::OK);                    // they leave the flagged list at once
     press("OK (plate cameras on)", Key::OK);
     press("ESC", Key::BACK);
+    press("down", Key::DOWN); press("OK (my alerts)", Key::OK);
+    press("ESC", Key::BACK);
     press("down", Key::DOWN); press("OK (change alert time)", Key::OK);
     hearAll(); show("a device heard while in settings");         // must not be interrupted
     press("ESC", Key::BACK);
@@ -295,6 +299,32 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // MY ALERTS and the open twin, on a quiet store of their own.
+        ContactStore st; Settings c4; int danger = 0, alert = 0; App::Hooks h4;
+        h4.sound = [&](Sfx s) { danger += s == Sfx::DANGER; alert += s == Sfx::ALERT; };
+        App a4(st, c4, h4);
+        uint32_t t = 1; auto step = [&](Key k, char ch = 0) { t += 200; a4.key(k, t, ch); a4.tick(t); };
+        auto ap = [&](int n, const char* ssid, int sec) { Observation o; o.radio = Radio::WIFI; o.tMs = t; o.rssi = -55; o.mac[0] = 2; o.mac[5] = (uint8_t)n; o.ssid = ssid; o.security = (uint8_t)sec; a4.heard(o, t); a4.tick(t); };
+        step(Key::OTHER);                                         // past the boot screen
+        ap(1, "CorpNet", 2); ap(2, "veh912", 2);
+        std::printf("my alerts: before any pattern -> %s, flagged=%u\n", App::name(a4.screen()), st.countFlagged());
+        step(Key::S); for (int i = 0; i < 5; i++) step(Key::DOWN);
+        std::printf("my alerts: settings row -> %s\n", App::name(a4.screen()));
+        step(Key::OK); std::printf("my alerts: OK -> %s\n", App::name(a4.screen()));
+        step(Key::OK); step(Key::OTHER, 'V'); step(Key::OK);       // one letter: refused
+        std::printf("my alerts: one letter then Enter -> %s\n", App::name(a4.screen()));
+        step(Key::OTHER, 'E'); step(Key::H, 'H'); step(Key::OTHER, '*'); step(Key::OK);
+        std::printf("my alerts: VEH* saved -> %s, patterns=%u, flagged=%u\n", App::name(a4.screen()), (unsigned)st.patterns().size(), st.countFlagged());
+        step(Key::BACK); step(Key::BACK);
+        ap(3, "VEH-777", 2);
+        std::printf("my alerts: VEH-777 heard -> %s, flagged=%u, alert sounds=%d\n", App::name(a4.screen()), st.countFlagged(), alert);
+        step(Key::BACK);
+        ap(4, "CorpNet", 1);                                      // an open network with the encrypted one's name
+        std::printf("evil twin: open CorpNet heard -> %s, flagged=%u, danger sounds=%d\n", App::name(a4.screen()), st.countFlagged(), danger);
+        step(Key::BACK);
+        ap(5, "CoffeeShop", 1); ap(6, "CoffeeShop", 1);          // two open ones with one name: an ordinary shop
+        std::printf("evil twin: two open CoffeeShop -> %s, flagged=%u\n", App::name(a4.screen()), st.countFlagged());
+    }
     {   // A storm of fake tracker tags: one warning, none of them listed, and a real tag afterwards still flagged.
         ContactStore st; Settings c3; int danger = 0; App::Hooks h3; h3.sound = [&](Sfx s) { danger += s == Sfx::DANGER; };
         App a3(st, c3, h3);
@@ -497,7 +527,7 @@ int main(int argc, char** argv) {
             if (!plain) return usage();
             drawAlert(c, ui, store, plain);
         }
-        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"},
+        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "1 OFF  >"}, {"MY ALERTS", "2 SET  >"},
                                                          {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
         else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY");

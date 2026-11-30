@@ -55,6 +55,7 @@ script and prints where each key press lands; it is part of `make test`.
 | QUIET FOR | OFF, 30 MIN, 60 MIN, 240 MIN | Holds every alert for that long, then switches itself back off. The home screen counts it down. Not kept across a restart |
 | ALERT FILTER | ALL, LIKELY+, SURE ONLY | The lowest confidence allowed to take over the screen. Lower ones still go to the lists and the log. A watched device always gets through |
 | TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Smart speakers start off; everything else, retail beacons included, starts on |
+| MY ALERTS | opens a list | Up to eight Wi-Fi names of your own to flag. See below |
 | ALERT TIME | 6 S, 15 S, UNTIL KEY | How long an alert card stays up |
 | TRACKERS | ALERT, LOG ONLY | Log only: tracker tags are recorded but do not alert |
 | WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans |
@@ -232,3 +233,27 @@ Shelving, walls and people throw it off by a factor of two or more, so read it
 as near, mid or far. Site and unit are the common convention, not a rule: an
 owner can use the two numbers however they like. ATOMWATCH does not name the
 owner, because there is no public register of beacon UUIDs.
+
+## MY ALERTS: your own Wi-Fi names
+
+Settings, MY ALERTS, then `OK` on a slot and type. A network whose name matches
+is flagged as **MY ALERT** like any other contact: card, sound, lists and log.
+
+- Plain text catches names that **start with** it: `VEH` catches `veh912` and `VEH-777`.
+- `*` stands for anything and `?` for one character: `*CAM*` catches any name
+  containing "cam"; `VEH9??` catches `veh901` but not `veh9`. On the device the
+  `=` key types `*` and the `/` key types `?`.
+- Capitals and small letters count as the same.
+- A pattern needs at least two letters or numbers, so one cannot match everything.
+- Enter with the box empty removes that pattern. They are kept in `~/.config/atomwatch/myalerts.txt`.
+
+## Evil twin
+
+An **open** Wi-Fi network using the name of an **encrypted** one heard in the
+last two minutes is flagged as EVIL TWIN, with the danger sound. That is how a
+fake access point usually looks: same name, no password.
+
+It is a prompt to look, not proof. A venue that really does run an open guest
+network under the same name as its staff network will set it off; `I` on the
+card ignores that one for good. It also only sees what a normal Wi-Fi scan
+reports, so a fake that copies the real network's encryption is not caught.

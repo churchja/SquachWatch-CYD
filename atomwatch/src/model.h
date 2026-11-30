@@ -20,6 +20,7 @@ struct Observation {
     uint8_t     channel = 0;              // Wi-Fi only
     std::vector<uint8_t> payload;         // BLE: raw advertisement bytes
     std::string ssid;                     // Wi-Fi only
+    uint8_t     security = 0;             // Wi-Fi only: 0 not known, 1 open, 2 encrypted
 };
 
 struct Verdict {
@@ -62,6 +63,7 @@ struct Contact {
     DetectionType type = DetectionType::UNKNOWN;
     Confidence    conf = Confidence::LOW_CONF;
     std::string   label;
+    uint8_t       security = 0;           // Wi-Fi: 0 not known, 1 open, 2 encrypted
     std::string   name;                   // what it calls itself: Wi-Fi network name or Bluetooth name, if any
     int8_t        rssi = 0;
     uint32_t      firstMs = 0, lastMs = 0;
@@ -107,6 +109,13 @@ public:
     unsigned countRadio(Radio r) const;
     unsigned countType(DetectionType t) const;
     unsigned countFlagged() const;
+    // MY ALERTS: up to MAX_PATTERNS Wi-Fi names of the owner's own to flag. Plain text catches names
+    // that start with it; * stands for anything and ? for one character. Letter case is ignored.
+    static constexpr size_t MAX_PATTERNS = 8;
+    static bool patternOk(const std::string& p);              // at least two fixed characters
+    static bool patternMatches(const std::string& p, const std::string& name);
+    void setPatterns(const std::vector<std::string>& p);      // relabels what is already listed
+    const std::vector<std::string>& patterns() const { return patterns_; }
     // The owner's names for beacon UUIDs ("WALMART"). An empty name removes one. Applied to every beacon listed.
     struct BeaconLabel { uint8_t uuid[16]; std::string name; };
     void setBeaconLabel(const uint8_t* uuid, const std::string& name);
@@ -127,6 +136,10 @@ private:
     std::vector<Mark> ignored_, watched_;
     uint32_t typesOff_ = 0;
     std::vector<BeaconLabel> labels_;
+    std::vector<std::string> patterns_;
+    const std::string* matchPattern(const std::string& name) const;
+    // An open network with the name of an encrypted one heard in the last two minutes.
+    static constexpr uint32_t TWIN_WINDOW_MS = 120000;
     void nameBeacon(Contact& c) const;
     std::vector<uint32_t> trackerNew_;                        // when each recent new tracker tag was first heard
     bool flood_ = false; unsigned floodCount_ = 0; uint32_t floodLastMs_ = 0;

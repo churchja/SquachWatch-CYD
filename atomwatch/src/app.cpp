@@ -6,7 +6,7 @@ const char* App::name(Screen s) {
     switch (s) {
         case Screen::BOOT: return "BOOT"; case Screen::HOME: return "HOME"; case Screen::LOG: return "LOG";
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
-        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::SPAM: return "SPAM WARNING"; case Screen::NAME: return "NAME ENTRY"; default: return "CONFIRM_EXIT";
+        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::MINE: return "MY ALERTS"; case Screen::SPAM: return "SPAM WARNING"; case Screen::NAME: return "NAME ENTRY"; default: return "CONFIRM_EXIT";
     }
 }
 
@@ -68,7 +68,7 @@ static bool isTracker(DetectionType t) {
 static const DetectionType FILTERABLE[] = {
     DetectionType::FLOCK, DetectionType::ALPR, DetectionType::AXON, DetectionType::RAVEN, DetectionType::CAMERA, DetectionType::RING,
     DetectionType::META, DetectionType::DRONE, DetectionType::AIRTAG, DetectionType::SAMSUNG_TAG, DetectionType::GOOGLE_TAG,
-    DetectionType::TILE, DetectionType::SKIMMER, DetectionType::HACKER, DetectionType::IBEACON, DetectionType::LISTENER,
+    DetectionType::TILE, DetectionType::SKIMMER, DetectionType::HACKER, DetectionType::EVILTWIN, DetectionType::IBEACON, DetectionType::LISTENER,
 };
 static const int QUIET_MIN[] = {0, 30, 60, 240};
 
@@ -80,6 +80,7 @@ std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
         {"QUIET FOR", ui.quietLeftMin > 0 ? std::to_string(ui.quietLeftMin) + " MIN" : "OFF"},
         {"ALERT FILTER", cfg_.alertFilter == 0 ? "ALL" : cfg_.alertFilter == 1 ? "LIKELY+" : "SURE ONLY"},
         {"TYPES", off == 0 ? "ALL ON  >" : std::to_string(off) + " OFF  >"},
+        {"MY ALERTS", std::to_string(store_.patterns().size()) + " SET  >"},
         {"ALERT TIME", cfg_.alertSeconds == 0 ? "UNTIL KEY" : std::to_string(cfg_.alertSeconds) + " S"},
         {"TRACKERS", cfg_.trackerAlerts ? "ALERT" : "LOG ONLY"},
         {"WI-FI SCAN", cfg_.wifiSeconds == 0 ? "OFF" : std::to_string(cfg_.wifiSeconds) + " S"},
@@ -88,9 +89,17 @@ std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
     };
 }
 
+std::vector<std::pair<std::string, std::string>> App::mineRows() const {
+    std::vector<std::pair<std::string, std::string>> rows;
+    const auto& p = store_.patterns();
+    for (size_t i = 0; i < ContactStore::MAX_PATTERNS; i++)
+        rows.push_back({"NAME " + std::to_string(i + 1), i < p.size() ? p[i] : "-"});
+    return rows;
+}
+
 std::vector<std::pair<std::string, std::string>> App::typeRows() const {
     std::vector<std::pair<std::string, std::string>> rows;
-    for (DetectionType t : FILTERABLE) rows.push_back({shortKind(t), cfg_.typesOff >> (unsigned)t & 1u ? "OFF" : "ON"});
+    for (DetectionType t : FILTERABLE) rows.push_back({detectionTypeName(t), cfg_.typesOff >> (unsigned)t & 1u ? "OFF" : "ON"});
     return rows;
 }
 
@@ -182,7 +191,7 @@ bool App::key(Key k, uint32_t nowMs, char typed) {
     if (screen_ != was) { if (was != Screen::BOOT) sfx(Sfx::CLACK); }
     else if (typedBefore != nameBuf_ || row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
              || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
-             || ((was == Screen::SETTINGS || was == Screen::TYPES) && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT || k == Key::UP || k == Key::DOWN))
+             || ((was == Screen::SETTINGS || was == Screen::TYPES || was == Screen::MINE) && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT || k == Key::UP || k == Key::DOWN))
              || (was == Screen::ALERT && (k == Key::W || k == Key::I || k == Key::S))) sfx(Sfx::CLICK);
     return stay;
 }
@@ -217,10 +226,27 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
         return true;
 
     case Screen::NAME: {                                // typing a name for a beacon's owner
+        if (typingPattern_) {                           // a MY ALERTS pattern
+            if (typed == '\b') { if (!nameBuf_.empty()) nameBuf_.pop_back(); typeError_.clear(); }
+            else if (typed) { if (nameBuf_.size() < 16) nameBuf_ += typed; typeError_.clear(); }
+            else if (k == Key::OK) {
+                while (!nameBuf_.empty() && nameBuf_.back() == ' ') nameBuf_.pop_back();
+                if (!nameBuf_.empty() && !ContactStore::patternOk(nameBuf_)) { typeError_ = "TOO VAGUE: IT NEEDS AT LEAST TWO LETTERS OR NUMBERS"; return true; }
+                std::vector<std::string> p = store_.patterns();
+                if (mineRow_ < (int)p.size()) { if (nameBuf_.empty()) p.erase(p.begin() + mineRow_); else p[mineRow_] = nameBuf_; }
+                else if (!nameBuf_.empty()) p.push_back(nameBuf_);
+                store_.setPatterns(p);
+                if (hooks_.saveLists) hooks_.saveLists();
+                typingPattern_ = false; nameBuf_.clear(); screen_ = Screen::MINE;
+            }
+            else if (k == Key::BACK) { typingPattern_ = false; nameBuf_.clear(); screen_ = Screen::MINE; }
+            return true;
+        }
         const Contact* cur = opened();
         if (!cur || !cur->beacon.have) { screen_ = Screen::ALERT; return true; }
         if (typed == '\b') { if (!nameBuf_.empty()) nameBuf_.pop_back(); }
-        else if (typed && typed != '\b') { if (nameBuf_.size() < 12) nameBuf_ += typed; }
+        else if (typed == '?' || typed == '*' || typed == '.') { }      // not for names
+        else if (typed) { if (nameBuf_.size() < 12) nameBuf_ += typed; }
         else if (k == Key::OK) {                        // Enter: save, or remove if left empty
             while (!nameBuf_.empty() && nameBuf_.back() == ' ') nameBuf_.pop_back();
             store_.setBeaconLabel(cur->beacon.uuid, nameBuf_);
@@ -320,6 +346,7 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
             }
             else if (row == "ALERT FILTER") cfg_.alertFilter = (cfg_.alertFilter + 1) % 3;
             else if (row == "TYPES") { typeRow_ = 0; screen_ = Screen::TYPES; }
+            else if (row == "MY ALERTS") { mineRow_ = 0; screen_ = Screen::MINE; }
             else if (row == "ALERT TIME") cfg_.alertSeconds = cfg_.alertSeconds == 6 ? 15 : cfg_.alertSeconds == 15 ? 0 : 6;
             else if (row == "TRACKERS") cfg_.trackerAlerts = !cfg_.trackerAlerts;
             else if (row == "WI-FI SCAN") { cfg_.wifiSeconds = cfg_.wifiSeconds == 15 ? 60 : cfg_.wifiSeconds == 60 ? 0 : 15; if (hooks_.wifiPeriod) hooks_.wifiPeriod(cfg_.wifiSeconds); }
@@ -328,6 +355,19 @@ bool App::press(Key k, uint32_t nowMs, char typed) {
             if (hooks_.saveSettings) hooks_.saveSettings();
         }
         else if (k == Key::BACK || k == Key::S) screen_ = Screen::HOME;
+        return true;
+    }
+
+    case Screen::MINE: {                                // the owner's own Wi-Fi names to flag
+        if (k == Key::UP) { if (mineRow_ > 0) mineRow_--; }
+        else if (k == Key::DOWN) { if (mineRow_ + 1 < (int)ContactStore::MAX_PATTERNS) mineRow_++; }
+        else if (k == Key::OK) {
+            const auto& p = store_.patterns();
+            if (mineRow_ > (int)p.size()) mineRow_ = (int)p.size();                 // new ones fill the first empty slot
+            nameBuf_ = mineRow_ < (int)p.size() ? p[mineRow_] : std::string();
+            typingPattern_ = true; typeError_.clear(); screen_ = Screen::NAME;
+        }
+        else if (k == Key::BACK || k == Key::S) screen_ = Screen::SETTINGS;
         return true;
     }
 
@@ -357,7 +397,12 @@ void App::draw(Canvas& c) {
         case Screen::INFO:  drawInfo(c, ui, opened()); break;
         case Screen::SETTINGS: drawSettings(c, settingsRows(), setRow_); break;
         case Screen::TYPES: drawSettings(c, typeRows(), typeRow_, "TYPES TO FLAG"); break;
-        case Screen::NAME: drawTextEntry(c, "NAME THIS OWNER", opened() ? "ALL BEACONS WITH UUID " + beaconUuid(opened()->beacon).substr(0, 13) + "..." : std::string(), nameBuf_, "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL"); break;
+        case Screen::MINE: drawSettings(c, mineRows(), mineRow_, "MY ALERTS"); break;
+        case Screen::NAME:
+            if (typingPattern_) { drawTextEntry(c, "WI-FI NAME TO FLAG", typeError_.empty() ? "FLAGS ANY NETWORK WHOSE NAME STARTS WITH THIS" : typeError_, nameBuf_,
+                                                "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL", "= MEANS ANYTHING (*).  / MEANS ANY ONE CHARACTER (?).",
+                                                "CAPITALS AND SMALL LETTERS COUNT AS THE SAME."); break; }
+            drawTextEntry(c, "NAME THIS OWNER", opened() ? "ALL BEACONS WITH UUID " + beaconUuid(opened()->beacon).substr(0, 13) + "..." : std::string(), nameBuf_, "ENTER:SAVE   BACKSPACE:DELETE   ESC:CANCEL"); break;
         case Screen::SPAM: drawConfirm(c, "SPAM: " + std::to_string(store_.floodCount()) + " FAKE TAGS", "SOMEONE NEARBY IS FAKING TRACKERS.  ANY KEY"); break;
         case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
     }

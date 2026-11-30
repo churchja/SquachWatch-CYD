@@ -31,7 +31,7 @@ public:
     // path: "" to find the tca8418 keypad by name.
     bool open(const std::string& path, std::string& err);
     Key poll(int timeoutMs);             // waits up to timeoutMs for one key press
-    // The character on the key last returned by poll(), for typing: A-Z, 0-9, space, '-',
+    // The character on the key last returned by poll(), for typing: A-Z, 0-9, space, '-', '.', '?' (the / key), '*' (the = or ' key),
     // '\b' for backspace, 0 for anything else.
     char lastChar() const { return lastChar_; }
     void close();
