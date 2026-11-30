@@ -6,7 +6,7 @@ Linux, 320 x 170 screen), built in this fork of
 
 ![The four screens, rendered by the app from the test fixture](docs/screens.png)
 
-## Status: step 1 of 3
+## Status
 
 | Step | What | State |
 | --- | --- | --- |
@@ -18,6 +18,28 @@ Linux, 320 x 170 screen), built in this fork of
 
 The built-in Wi-Fi reports no monitor mode, which is why raw capture needs a
 USB adapter.
+
+Not built yet: a settings screen, and raw Wi-Fi capture.
+
+## On the alert card
+
+| Key | Does |
+| --- | --- |
+| `I` | Ignore: the device leaves the log and never alerts again, across restarts |
+| `W` | Watch: alert again each time the device comes back after a minute or more of silence. `W` again turns it off |
+| `H` | Hunt: a large signal meter that says whether you are getting closer |
+| `M` | More info: what the device is, why it was flagged, when it was seen |
+| any other | Close the card |
+
+The ignore and watch lists are saved in `~/.config/atomwatch/marks.txt`, and
+every flagged contact is appended to `~/.config/atomwatch/log.csv` (time, radio,
+address, type, match, signal). `./atomwatch marks` lists them and
+`./atomwatch forget` clears the lists. They belong to whoever runs the app, so
+the launcher's copy and a `sudo` run keep separate files.
+
+Ignore and Watch remember a device by its radio address. Many Bluetooth
+devices, AirTags included, change their address every so often, so an ignored
+tag can come back as a new device and need ignoring again.
 
 ## On the device
 
@@ -52,7 +74,7 @@ sudo ./atomwatch scan --seconds 30        # prints what Bluetooth and Wi-Fi hear
 
 A new flagged device takes over the screen with its alert card for six seconds,
 or until you press a key. Ordinary devices are forgotten two minutes after they
-were last heard; flagged ones are kept until you quit. Nothing is written to disk.
+were last heard; flagged ones are kept until you quit.
 
 Wi-Fi uses the `iw` tool to run an ordinary scan every 15 seconds. A scan takes
 the radio off its network for a moment, so an SSH session over Wi-Fi may
