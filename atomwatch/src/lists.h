@@ -16,3 +16,13 @@ bool saveMarks(const ContactStore& store, const std::string& path);
 // Appends one CSV line: time, radio, address, type, match, signal. Starts a new
 // file (keeping one old one) when it passes about 1 MB.
 bool appendLog(const std::string& path, const Contact& c, time_t when, const char* event);
+
+// What the owner can change on the settings screen.
+struct Settings {
+    bool alerts = true;          // false: nothing takes over the screen; contacts still go to the log
+    int  alertSeconds = 6;       // how long an alert card stays; 0 = until a key is pressed
+    bool trackerAlerts = true;   // false: tracker tags are logged but do not alert
+    int  wifiSeconds = 15;       // time between Wi-Fi scans; 0 = Wi-Fi scanning off
+};
+bool loadSettings(Settings& s, const std::string& path);
+bool saveSettings(const Settings& s, const std::string& path);

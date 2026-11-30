@@ -67,6 +67,8 @@ public:
     // Marks. Setting one applies it to the live contact too.
     void setIgnored(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
     void setWatched(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
+    void clearIgnored();
+    void clearWatched();
     const std::vector<Mark>& ignoredMarks() const { return ignored_; }
     const std::vector<Mark>& watchedMarks() const { return watched_; }
     // A watched device counts as "back" if it was silent for this long.

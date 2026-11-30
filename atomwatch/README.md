@@ -19,7 +19,21 @@ Linux, 320 x 170 screen), built in this fork of
 The built-in Wi-Fi reports no monitor mode, which is why raw capture needs a
 USB adapter.
 
-Not built yet: a settings screen, and raw Wi-Fi capture.
+Not built yet: raw Wi-Fi capture.
+
+## Settings
+
+`S` on the home screen. Arrows move, `OK` changes, `ESC` goes back. Saved in
+`~/.config/atomwatch/settings.txt`.
+
+| Setting | Choices | Does |
+| --- | --- | --- |
+| ALERTS | ON, OFF | Off: nothing takes over the screen; contacts still go to the log |
+| ALERT TIME | 6 S, 15 S, UNTIL KEY | How long an alert card stays up |
+| TRACKERS | ALERT, LOG ONLY | Log only: tracker tags are recorded but do not alert |
+| WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans. Longer or off spares an SSH session the stutter |
+| UNIGNORE ALL | count | `OK` clears the ignore list |
+| UNWATCH ALL | count | `OK` clears the watch list |
 
 ## On the alert card
 
@@ -62,8 +76,8 @@ sees a key and the screen stays dark. Started from the menu, the launcher pauses
 itself and hands the screen over.
 
 Keys: any key leaves the boot screen, `L` opens the log, the arrow keys move,
-`OK` opens a contact, `ESC` goes back, and `ESC` on the home screen returns to
-the launcher. Holding the Home key for five seconds also closes it.
+`OK` opens a contact, `ESC` goes back one screen. `ESC` on the home screen asks before
+leaving the app. Holding the Home key for five seconds also closes it.
 
 For checks over SSH:
 

@@ -159,6 +159,9 @@ void ContactStore::setWatched(Radio r, const uint8_t* mac, bool on, const std::s
     for (Contact& c : contacts_) if (c.radio == r && std::memcmp(c.mac, mac, 6) == 0) c.watched = on;
 }
 
+void ContactStore::clearIgnored() { ignored_.clear(); for (Contact& c : contacts_) c.ignored = false; }
+void ContactStore::clearWatched() { watched_.clear(); for (Contact& c : contacts_) c.watched = false; }
+
 Heard ContactStore::ingest(const Observation& o) {
     const Verdict v = classify(o);
     for (Contact& c : contacts_) {

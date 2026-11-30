@@ -2,6 +2,8 @@
 // Everything is drawn from primitives; no image files, no SquachWatch art.
 #pragma once
 #include <string>
+#include <utility>
+#include <vector>
 #include "canvas.h"
 #include "model.h"
 
@@ -25,3 +27,8 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
 void drawHunt (Canvas& c, const UiCtx& u, const Contact* k);
 // What the device is, why it was flagged, and what is known about it.
 void drawInfo (Canvas& c, const UiCtx& u, const Contact* k);
+
+// A list of settings: name on the left, current value on the right, one row highlighted.
+void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected);
+// A yes/no question over the whole screen.
+void drawConfirm(Canvas& c, const std::string& question, const std::string& hint);

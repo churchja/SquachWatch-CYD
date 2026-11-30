@@ -21,17 +21,19 @@ public:
     // iface: "" to use the first wireless interface. Starts a background thread.
     bool open(const std::string& iface, int periodSeconds, std::string& err);
     void drain(uint32_t nowMs, std::vector<Observation>& out);   // results of scans finished since the last call
+    void setPeriod(int seconds) { period_ = seconds; }      // 0 pauses scanning
     void close();
     std::string iface() const { return iface_; }
     unsigned scans() const { return scans_; }
     unsigned failures() const { return failures_; }
     ~WifiScanner() { close(); }
 private:
-    void loop(int periodSeconds);
+    void loop();
     std::string iface_;
     std::thread thread_;
     std::mutex lock_;
     std::vector<Observation> ready_;
     std::atomic<bool> stop_{false};
     std::atomic<unsigned> scans_{0}, failures_{0};
+    std::atomic<int> period_{15};
 };

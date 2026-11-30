@@ -1,6 +1,8 @@
 boot 320x170 0d33903c
-home 320x170 ddbbe4cf
+home 320x170 736ded03
 log 320x170 a2354092
 alert 320x170 2bb06570
 hunt 320x170 77eab060
 info 320x170 35b2e9ee
+settings 320x170 0c2a4e83
+confirm 320x170 81b3076e

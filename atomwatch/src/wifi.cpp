@@ -101,14 +101,15 @@ bool WifiScanner::open(const std::string& iface, int periodSeconds, std::string&
     for (char c : iface_) if (!(std::isalnum((unsigned char)c) || c == '-' || c == '_')) { err = "bad interface name"; return false; }
     if (iwPath().empty()) { err = "the 'iw' tool is not installed (sudo apt install iw)"; return false; }
     passNetAdminToChildren();
-    stop_ = false;
-    thread_ = std::thread(&WifiScanner::loop, this, periodSeconds);
+    stop_ = false; period_ = periodSeconds;
+    thread_ = std::thread(&WifiScanner::loop, this);
     return true;
 }
 
-void WifiScanner::loop(int periodSeconds) {
+void WifiScanner::loop() {
     const std::string cmd = iwPath() + " dev " + iface_ + " scan -u 2>/dev/null";
     while (!stop_) {
+        if (period_ <= 0) { std::this_thread::sleep_for(std::chrono::milliseconds(200)); continue; }   // paused
         std::string text;
         if (FILE* f = popen(cmd.c_str(), "r")) {
             char buf[4096]; size_t n;
@@ -122,7 +123,7 @@ void WifiScanner::loop(int periodSeconds) {
                 scans_++;
             } else failures_++;                      // usually "busy": the system was scanning too
         } else failures_++;
-        for (int i = 0; i < periodSeconds * 10 && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        for (int i = 0; i < period_ * 10 && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 }
 

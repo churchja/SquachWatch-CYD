@@ -105,7 +105,7 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
     c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, "L:LOG   ESC:EXIT");
+    footer(c, "L:LOG   S:SETTINGS   ESC:EXIT");
     c.scanlines();
 }
 
@@ -221,5 +221,28 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
     else if (k->radio == Radio::BLE)
         c.text(6, 138, "NOTE: BLUETOOTH ADDRESSES CHANGE OVER TIME", DIM, 1);
     footer(c, "ESC:BACK");
+    c.scanlines();
+}
+
+void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected) {
+    c.clear(BG);
+    header(c, "SETTINGS", "");
+    const int rowH = 20, y0 = 28;
+    for (int i = 0; i < (int)rows.size() && i < 6; i++) {
+        const int y = y0 + i * rowH;
+        Rgb fg = GREEN, val = AMBER;
+        if (i == selected) { c.fillRect(0, y - 2, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }
+        c.text(6, y, rows[i].first, fg, 2);
+        c.textRight(Canvas::W - 6, y, rows[i].second, val, 2);
+    }
+    footer(c, "ARROWS:MOVE   OK:CHANGE   ESC:BACK");
+    c.scanlines();
+}
+
+void drawConfirm(Canvas& c, const std::string& question, const std::string& hint) {
+    c.clear(BG);
+    c.rect(20, 40, Canvas::W - 40, 90, GREEN); c.rect(21, 41, Canvas::W - 42, 88, GREEN);
+    c.textCenter(Canvas::W / 2, 62, question, GREEN, 2);
+    c.textCenter(Canvas::W / 2, 98, hint, SOFT, 1);
     c.scanlines();
 }
