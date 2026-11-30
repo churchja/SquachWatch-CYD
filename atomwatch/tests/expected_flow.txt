@@ -4,6 +4,10 @@ devices heard during boot          -> BOOT             flagged=8 row=0
 press any key                      -> CARD             flagged=8 row=0
 7 s later (card timed out)         -> HOME             flagged=8 row=0
 press OK (newest contact)          -> CARD             flagged=8 row=0
+press down (next device's card)    -> CARD             flagged=8 row=0
+                                      card 2 of 8
+press up (back to the first)       -> CARD             flagged=8 row=0
+                                      card 1 of 8
 press M (more info)                -> INFO             flagged=8 row=0
 press ESC                          -> CARD             flagged=8 row=0
 press H (hunt)                     -> HUNT             flagged=8 row=0

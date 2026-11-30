@@ -43,6 +43,7 @@ private:
     void open(const Contact& k, Screen back, uint32_t untilMs);
     std::vector<const Contact*> rows() const;           // what the showing list holds, in order
     void showList(List l);
+    std::vector<const Contact*> cardRows() const;       // the devices the open card can step through
     void follow(const std::vector<const Contact*>& r);  // remember which device the highlight is on
     std::vector<std::pair<std::string, std::string>> settingsRows() const;
     uint32_t alertEnd(uint32_t nowMs) const { return cfg_.alertSeconds ? nowMs + (uint32_t)cfg_.alertSeconds * 1000u : 0; }

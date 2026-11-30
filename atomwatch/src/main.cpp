@@ -184,6 +184,10 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("any key", Key::OTHER);                                // the held alert appears
     now += 7000; show("7 s later (card timed out)");
     press("OK (newest contact)", Key::OK);
+    press("down (next device's card)", Key::DOWN);               // step between cards without closing
+    std::printf("%-34s    card %d of %d\n", "", app.ui.cardPos, app.ui.cardCount);
+    press("up (back to the first)", Key::UP);
+    std::printf("%-34s    card %d of %d\n", "", app.ui.cardPos, app.ui.cardCount);
     press("M (more info)", Key::M);
     press("ESC", Key::BACK);
     press("H (hunt)", Key::H);

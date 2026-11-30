@@ -23,6 +23,19 @@ std::vector<const Contact*> App::rows() const {
     return out;
 }
 
+// A card opened from a list steps through that list. Any other card steps through the
+// flagged devices, or through every device if the one showing is not among them.
+std::vector<const Contact*> App::cardRows() const {
+    const Contact* cur = opened();
+    auto has = [&](const std::vector<const Contact*>& v) { return std::find(v.begin(), v.end(), cur) != v.end(); };
+    if (back_ == Screen::LOG) { auto v = rows(); if (has(v)) return v; }
+    auto v = store_.flagged();
+    if (has(v)) return v;
+    v.clear();
+    for (const Contact& c : store_.all()) if (cur && c.ignored == cur->ignored) v.push_back(&c);
+    return v;
+}
+
 void App::showList(List l) { list_ = l; ui.selected = 0; ui.logTop = 0; haveSel_ = false; screen_ = Screen::LOG; }
 
 void App::follow(const std::vector<const Contact*>& r) {
@@ -74,6 +87,12 @@ void App::tick(uint32_t nowMs) {
     // A card, hunt or info page whose device is no longer being heard closes itself.
     if ((screen_ == Screen::ALERT || screen_ == Screen::HUNT || screen_ == Screen::INFO) && !opened()) {
         haveOpened_ = false; alertUntil_ = 0; screen_ = back_;
+    }
+    ui.cardPos = ui.cardCount = 0;
+    if (screen_ == Screen::ALERT) {
+        const auto v = cardRows();
+        const auto it = std::find(v.begin(), v.end(), opened());
+        if (it != v.end()) { ui.cardCount = (int)v.size(); ui.cardPos = (int)(it - v.begin()) + 1; }
     }
     if (screen_ == Screen::HUNT) if (const Contact* k = opened()) {
         if (k->lastMs != huntHeard_) { huntHeard_ = k->lastMs; huntEma_ = 0.6 * huntEma_ + 0.4 * k->rssi; }
@@ -153,6 +172,18 @@ bool App::key(Key k, uint32_t nowMs) {
             store_.setWatched(openedRadio_, openedMac_, false);
             if (hooks_.saveLists) hooks_.saveLists();
             haveOpened_ = false; haveSel_ = false; screen_ = back_;   // it moves to the ignored list and will not alert again
+        } else if (cur && (k == Key::UP || k == Key::DOWN || k == Key::LEFT || k == Key::RIGHT)) {
+            const auto v = cardRows();                  // step to the next or previous device without leaving the card
+            const auto it = std::find(v.begin(), v.end(), cur);
+            if (it != v.end() && v.size() > 1) {
+                const int n = (int)v.size(), step = (k == Key::DOWN || k == Key::RIGHT) ? 1 : n - 1;
+                const Contact* next = v[((int)(it - v.begin()) + step) % n];
+                open(*next, back_, 0);
+                if (back_ == Screen::LOG) {             // the list's highlight follows, for when the card is closed
+                    haveSel_ = true; std::memcpy(selMac_, next->mac, 6); selRadio_ = next->radio;
+                }
+                ui.notice.clear(); noticeUntil_ = 0;
+            }
         } else if (k == Key::BACK || k == Key::OK || k == Key::QUIT) {
             screen_ = back_;                            // close the card
         }                                               // any other key: stay on the card

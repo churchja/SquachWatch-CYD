@@ -16,6 +16,7 @@ struct UiCtx {
     std::string status = "LISTENING";   // one line on the home screen: which radios are working
     int      huntDbm = 0;               // smoothed signal of the hunted device
     int      huntTrend = 0;             // +1 getting closer, -1 getting farther, 0 steady
+    int      cardPos = 0, cardCount = 0; // "2 of 8" on a card, when there are others to step to
     std::string notice;                 // a short line shown on the alert card, e.g. "IGNORED"
 };
 

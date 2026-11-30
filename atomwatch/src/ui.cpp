@@ -145,6 +145,10 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     c.fillRect(0, 0, Canvas::W, 24, fg);
     c.textCenter(Canvas::W / 2, 4, plain ? fmt("%s DEVICE", kindOf(*k)) : fmt("!! %s NEARBY !!", shortKind(k->type)), bg, 2);
     c.rect(0, 0, Canvas::W, Canvas::H, fg); c.rect(1, 1, Canvas::W - 2, Canvas::H - 2, fg);
+    if (u.cardCount > 1) {                              // others to step to with the arrows
+        c.text(5, 4, "^", bg, 1); c.text(5, 13, "v", bg, 1);
+        c.textRight(Canvas::W - 5, 9, fmt("%d/%d", u.cardPos, u.cardCount), bg, 1);
+    }
 
     const int x = 10, xr = Canvas::W - 10;
     auto row = [&](int y, const char* label, const std::string& v) {
