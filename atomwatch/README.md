@@ -11,9 +11,9 @@ Linux, 320 x 170 screen), built in this fork of
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Classifier, contact store and the four screens, running on a PC against recorded observations | Done, tested here |
-| 2a | On the device: draw to the LCD framebuffer, read the keypad, replay a recording | Built and passed its tests on a CardputerZero; screen and keypad found |
-| 2b | Live Bluetooth scanning, passive, through a raw HCI socket | Written; the packet decoder is tested, the radio path is not yet run on the device |
-| 3a | Live Wi-Fi from ordinary scans on the built-in radio: network names, addresses, and Remote ID in beacons | Written; the listing parser is tested on a hand-written sample, the radio path is not yet run on the device |
+| 2a | On the device: draw to the LCD framebuffer, read the keypad | Working on a CardputerZero, started from the launcher |
+| 2b | Live Bluetooth scanning, passive, through a raw HCI socket | Working on a CardputerZero |
+| 3a | Live Wi-Fi from ordinary scans on the built-in radio: network names, addresses, and Remote ID in beacons | Working on a CardputerZero (19 access points from 3 scans in the first run) |
 | 3b | Raw Wi-Fi capture with a USB adapter that supports monitor mode: deauth floods, evil twins, Wi-Fi Remote ID | Planned, waiting on the adapter |
 
 The built-in Wi-Fi reports no monitor mode, which is why raw capture needs a
