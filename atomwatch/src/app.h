@@ -14,7 +14,7 @@
 
 class App {
 public:
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, CONFIRM_EXIT };
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, CONFIRM_EXIT };
     // The list screen shows one of five lists; left and right step between them.
     enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, IGNORED };
 
@@ -27,7 +27,8 @@ public:
         std::function<void(Sfx)> sound;                        // make a noise
     };
 
-    App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) {}
+    App(ContactStore& store, Settings& cfg, Hooks hooks) : store_(store), cfg_(cfg), hooks_(hooks) { store_.setTypesOff(cfg_.typesOff); }
+    void settingsLoaded() { store_.setTypesOff(cfg_.typesOff); }      // call after reading settings from disk
 
     void heard(const Observation& o, uint32_t nowMs);   // one observation from a radio or a recording
     void tick(uint32_t nowMs);                          // once a frame, before drawing
@@ -49,6 +50,8 @@ private:
     std::vector<const Contact*> cardRows() const;       // the devices the open card can step through
     void follow(const std::vector<const Contact*>& r);  // remember which device the highlight is on
     std::vector<std::pair<std::string, std::string>> settingsRows() const;
+    std::vector<std::pair<std::string, std::string>> typeRows() const;
+    bool mayAlert(const Contact& k, Heard h, uint32_t nowMs) const;
     uint32_t alertEnd(uint32_t nowMs) const { return cfg_.alertSeconds ? nowMs + (uint32_t)cfg_.alertSeconds * 1000u : 0; }
 
     ContactStore& store_; Settings& cfg_; Hooks hooks_;
@@ -57,7 +60,8 @@ private:
     bool pending_ = false; uint8_t pendingMac_[6] = {0}; Radio pendingRadio_ = Radio::BLE;   // an alert held back during boot
     uint32_t alertUntil_ = 0, noticeUntil_ = 0;         // alertUntil_ 0: the card stays until a key
     double huntEma_ = 0, huntSnap_ = 0; uint32_t huntHeard_ = 0, huntSnapAt_ = 0;
-    int setRow_ = 0;
+    int setRow_ = 0, typeRow_ = 0;
+    uint32_t quietUntil_ = 0; int quietChoice_ = 0;    // QUIET FOR: every alert held off until this time
     uint32_t nextTick_ = 0;                             // hunt screen: when the next Geiger tick is due
     void sfx(Sfx s) { if (cfg_.sound && hooks_.sound) hooks_.sound(s); }
     List list_ = List::FLAGGED;

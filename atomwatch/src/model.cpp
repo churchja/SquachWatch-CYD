@@ -187,8 +187,18 @@ std::string titleOf(const Contact& k) {
     return k.name.empty() ? macStr(k.mac) : k.name;
 }
 
+void ContactStore::setTypesOff(uint32_t mask) {
+    typesOff_ = mask;
+    for (Contact& c : contacts_)                       // what is already listed follows the switch at once
+        if (c.type != DetectionType::UNKNOWN && (mask >> (unsigned)c.type & 1u)) { c.type = DetectionType::UNKNOWN; c.label.clear(); }
+}
+void ContactStore::setSnooze(Radio r, const uint8_t* mac, uint32_t untilMs) {
+    for (Contact& c : contacts_) if (c.radio == r && std::memcmp(c.mac, mac, 6) == 0) c.snoozeUntilMs = untilMs;
+}
+
 Heard ContactStore::ingest(const Observation& o) {
-    const Verdict v = classify(o);
+    Verdict v = classify(o);
+    if (v.type != DetectionType::UNKNOWN && (typesOff_ >> (unsigned)v.type & 1u)) v = Verdict();
     const std::string heardName = nameIn(o);
     for (Contact& c : contacts_) {
         if (c.radio != o.radio || std::memcmp(c.mac, o.mac, 6) != 0) continue;

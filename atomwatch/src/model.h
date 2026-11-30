@@ -55,6 +55,7 @@ struct Contact {
     uint32_t      seen = 0;
     RemoteId::Info rid;                   // drones only
     bool          ignored = false;        // on the owner's ignore list: counted, never flagged or alerted
+    uint32_t      snoozeUntilMs = 0;      // no alerts from this device before this time; not kept between runs
     bool          watched = false;        // on the watch list: alerts again each time it comes back
 };
 
@@ -73,6 +74,10 @@ public:
     // Marks. Setting one applies it to the live contact too.
     void setIgnored(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
     void setWatched(Radio r, const uint8_t* mac, bool on, const std::string& note = "");
+    // Types switched off by the owner: one bit per DetectionType. A device of an off type is
+    // treated as ordinary: listed, never flagged, never logged.
+    void setTypesOff(uint32_t mask);
+    void setSnooze(Radio r, const uint8_t* mac, uint32_t untilMs);
     void clearIgnored();
     void clearWatched();
     const std::vector<Mark>& ignoredMarks() const { return ignored_; }
@@ -93,6 +98,7 @@ public:
 private:
     std::vector<Contact> contacts_;
     std::vector<Mark> ignored_, watched_;
+    uint32_t typesOff_ = 0;
 };
 
 std::string macStr(const uint8_t* mac);

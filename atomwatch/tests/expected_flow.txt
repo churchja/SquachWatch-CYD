@@ -14,6 +14,9 @@ press H (hunt)                     -> HUNT             flagged=8 row=0
 press ESC                          -> CARD             flagged=8 row=0
 press an unrelated key (9)         -> CARD             flagged=8 row=0
 press W (watch)                    -> CARD             flagged=8 row=0
+press S (snooze 10 min)            -> CARD             flagged=8 row=0
+press S (snooze 30 min)            -> CARD             flagged=8 row=0
+                                      notice: SNOOZED 30 MIN
 press ESC                          -> HOME             flagged=8 row=0
 press L (log)                      -> LOG FLAGGED      flagged=8 row=0
 press down                         -> LOG FLAGGED      flagged=8 row=1
@@ -47,7 +50,17 @@ press ESC                          -> HOME             flagged=8 row=0
 press S (settings)                 -> SETTINGS         flagged=8 row=0
 press down                         -> SETTINGS         flagged=8 row=0
 press down                         -> SETTINGS         flagged=8 row=0
-press OK (change alert time)       -> SETTINGS         flagged=8 row=0
+press OK (quiet for 30 min)        -> SETTINGS         flagged=8 row=0
+                                      quiet minutes left: 30
+press down                         -> SETTINGS         flagged=8 row=0
+press OK (alert filter)            -> SETTINGS         flagged=8 row=0
+press down                         -> SETTINGS         flagged=8 row=0
+press OK (types)                   -> TYPES            flagged=8 row=0
+press OK (plate cameras off)       -> TYPES            flagged=7 row=0
+press OK (plate cameras on)        -> TYPES            flagged=7 row=0
+press ESC                          -> SETTINGS         flagged=7 row=0
+press down                         -> SETTINGS         flagged=7 row=0
+press OK (change alert time)       -> SETTINGS         flagged=7 row=0
 a device heard while in settings   -> SETTINGS         flagged=8 row=0
 press ESC                          -> HOME             flagged=8 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
@@ -56,5 +69,6 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
 press OK                           -> (left the app)   flagged=8 row=0
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
-sounds: click=18 clack=23 tick=2 alert=1 danger=0
-saves=5 alert_seconds=15 ignored=0 watched=0
+sounds: click=27 clack=25 tick=2 alert=1 danger=0
+alert_filter=1 types_off=1114112
+saves=10 alert_seconds=15 ignored=0 watched=0

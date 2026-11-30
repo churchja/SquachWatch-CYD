@@ -23,6 +23,9 @@ struct Settings {
     int  alertSeconds = 6;       // how long an alert card stays; 0 = until a key is pressed
     bool trackerAlerts = true;   // false: tracker tags are logged but do not alert
     bool sound = true;           // clicks, the alert rattle and the hunt ticks
+    int  alertFilter = 0;        // lowest confidence allowed to take over the screen: 0 all, 1 likely and sure, 2 sure only
+    // Types switched off, one bit per DetectionType. Retail beacons (16) and smart speakers (20) start off, as upstream has them.
+    uint32_t typesOff = (1u << 16) | (1u << 20);
     int  wifiSeconds = 15;       // time between Wi-Fi scans; 0 = Wi-Fi scanning off
 };
 bool loadSettings(Settings& s, const std::string& path);

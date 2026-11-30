@@ -1,9 +1,9 @@
 boot 320x170 0d33903c
 home 320x170 ceacada4
 log 320x170 d6f4d26f
-alert 320x170 ca0a8f36
+alert 320x170 9ecd7afe
 hunt 320x170 09a9371a
 info 320x170 7f400e91
-device 320x170 8d866236
-settings 320x170 a02c2247
+device 320x170 eb4c9fde
+settings 320x170 829850e2
 confirm 320x170 81b3076e

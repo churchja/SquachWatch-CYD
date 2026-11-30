@@ -80,6 +80,8 @@ bool loadSettings(Settings& s, const std::string& path) {
         if (k == "alerts") s.alerts = v != 0;
         else if (k == "alert_seconds") s.alertSeconds = v == 0 || v == 6 || v == 15 ? v : 6;
         else if (k == "sound") s.sound = v != 0;
+        else if (k == "alert_filter") s.alertFilter = v >= 0 && v <= 2 ? v : 0;
+        else if (k == "types_off") s.typesOff = (uint32_t)std::strtoul(line.c_str() + eq + 1, nullptr, 10);
         else if (k == "tracker_alerts") s.trackerAlerts = v != 0;
         else if (k == "wifi_seconds") s.wifiSeconds = v == 0 || v == 15 || v == 60 ? v : 15;
     }
@@ -92,7 +94,7 @@ bool saveSettings(const Settings& s, const std::string& path) {
         std::ofstream out(tmp, std::ios::trunc);
         if (!out) return false;
         out << "alerts=" << (s.alerts ? 1 : 0) << "\nalert_seconds=" << s.alertSeconds
-            << "\nsound=" << (s.sound ? 1 : 0) << "\ntracker_alerts=" << (s.trackerAlerts ? 1 : 0) << "\nwifi_seconds=" << s.wifiSeconds << "\n";
+            << "\nsound=" << (s.sound ? 1 : 0) << "\nalert_filter=" << s.alertFilter << "\ntypes_off=" << s.typesOff << "\ntracker_alerts=" << (s.trackerAlerts ? 1 : 0) << "\nwifi_seconds=" << s.wifiSeconds << "\n";
         if (!out.flush()) return false;
     }
     return std::rename(tmp.c_str(), path.c_str()) == 0;

@@ -126,6 +126,7 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             marksPath = dir + "/marks.txt"; logPath = dir + "/log.csv"; settingsPath = dir + "/settings.txt";
             loadMarks(store, marksPath);
             loadSettings(cfg, settingsPath);
+            store.setTypesOff(cfg.typesOff);
             if (sound.open(dir, err)) std::fprintf(stderr, "atomwatch: sound on %s\n", sound.device().empty() ? "the system default output" : sound.device().c_str());
             else std::fprintf(stderr, "atomwatch: no sound (%s)\n", err.c_str());
             wifi.setPeriod(cfg.wifiSeconds);
@@ -236,6 +237,9 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("ESC", Key::BACK);
     press("an unrelated key (9)", Key::OTHER);                   // must not close the card
     press("W (watch)", Key::W);
+    press("S (snooze 10 min)", Key::S);
+    press("S (snooze 30 min)", Key::S);
+    std::printf("%-34s    notice: %s\n", "", app.ui.notice.c_str());
     press("ESC", Key::BACK);
     press("L (log)", Key::L);
     for (int i = 0; i < 9; i++) press("down", Key::DOWN);        // past the sixth row and off the end
@@ -259,7 +263,14 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("D (scan view)", Key::D);                              // straight to what the radios hear
     press("ESC", Key::BACK);
     press("S (settings)", Key::S);
-    press("down", Key::DOWN); press("down", Key::DOWN); press("OK (change alert time)", Key::OK);
+    press("down", Key::DOWN); press("down", Key::DOWN); press("OK (quiet for 30 min)", Key::OK);
+    std::printf("%-34s    quiet minutes left: %d\n", "", app.ui.quietLeftMin);
+    press("down", Key::DOWN); press("OK (alert filter)", Key::OK);
+    press("down", Key::DOWN); press("OK (types)", Key::OK);
+    press("OK (plate cameras off)", Key::OK);                    // they leave the flagged list at once
+    press("OK (plate cameras on)", Key::OK);
+    press("ESC", Key::BACK);
+    press("down", Key::DOWN); press("OK (change alert time)", Key::OK);
     hearAll(); show("a device heard while in settings");         // must not be interrupted
     press("ESC", Key::BACK);
     press("ESC (home)", Key::BACK);                              // asks first
@@ -278,6 +289,7 @@ static int flowTest(const std::vector<Observation>& obs) {
     std::printf("sounds:");
     for (int i = 0; i < (int)Sfx::COUNT; i++) std::printf(" %s=%d", sfxName((Sfx)i), sounds[i]);
     std::printf("\n");
+    std::printf("alert_filter=%d types_off=%u\n", cfg.alertFilter, (unsigned)cfg.typesOff);
     std::printf("saves=%d alert_seconds=%d ignored=%u watched=%u\n", saves, cfg.alertSeconds, (unsigned)store.ignoredMarks().size(), (unsigned)store.watchedMarks().size());
     return running ? 1 : 0;
 }
@@ -444,7 +456,8 @@ int main(int argc, char** argv) {
             if (!plain) return usage();
             drawAlert(c, ui, store, plain);
         }
-        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
+        else if (screen == "settings") drawSettings(c, {{"ALERTS", "ON"}, {"SOUND", "ON"}, {"QUIET FOR", "30 MIN"}, {"ALERT FILTER", "LIKELY+"}, {"TYPES", "2 OFF  >"},
+                                                         {"ALERT TIME", "6 S"}, {"TRACKERS", "LOG ONLY"}, {"WI-FI SCAN", "15 S"},
                                                          {"UNIGNORE ALL", "2"}, {"UNWATCH ALL", "0"}}, select);
         else if (screen == "confirm") drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY");
         else return usage();

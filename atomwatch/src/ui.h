@@ -17,6 +17,7 @@ struct UiCtx {
     int      huntDbm = 0;               // smoothed signal of the hunted device
     int      huntTrend = 0;             // +1 getting closer, -1 getting farther, 0 steady
     int      cardPos = 0, cardCount = 0; // "2 of 8" on a card, when there are others to step to
+    int      quietLeftMin = 0;           // minutes of QUIET FOR remaining, 0 when alerts are live
     std::string notice;                 // a short line shown on the alert card, e.g. "IGNORED"
 };
 
@@ -32,6 +33,6 @@ void drawHunt (Canvas& c, const UiCtx& u, const Contact* k);
 void drawInfo (Canvas& c, const UiCtx& u, const Contact* k);
 
 // A list of settings: name on the left, current value on the right, one row highlighted.
-void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected);
+void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected, const std::string& title = "SETTINGS");
 // A yes/no question over the whole screen.
 void drawConfirm(Canvas& c, const std::string& question, const std::string& hint);

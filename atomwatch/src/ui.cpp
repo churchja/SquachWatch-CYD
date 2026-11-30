@@ -103,7 +103,8 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, fmt("LAST: %s %d dBm", shortKind(k->type), (int)k->rssi), SOFT, 1);
     else
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
-    c.text(x, 134, u.status, SOFT, 1);
+    if (u.quietLeftMin > 0) c.text(x, 134, fmt("ALERTS QUIET FOR %d MORE MIN  (S: SETTINGS)", u.quietLeftMin), AMBER, 1);
+    else c.text(x, 134, u.status, SOFT, 1);
 
     footer(c, s.latestFlagged() ? "OK:LAST CONTACT  D:SCAN  L:LISTS  S:SET  ESC:EXIT" : "OK:ALL DEVICES  D:SCAN  L:LISTS  S:SET  ESC:EXIT");
     c.scanlines();
@@ -173,9 +174,10 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     c.textRight(xr, 112, fmt("%d", (int)k->rssi), fg, 2);
     if (!u.notice.empty()) c.textCenter(Canvas::W / 2, 134, u.notice, fg, 2);
     else if (k->ignored) c.textCenter(Canvas::W / 2, 138, "ON YOUR IGNORE LIST", fg, 1);
+    else if (k->snoozeUntilMs > u.nowMs) c.textCenter(Canvas::W / 2, 138, fmt("SNOOZED FOR %u MORE MIN", (unsigned)((k->snoozeUntilMs - u.nowMs + 59999) / 60000)), fg, 1);
     else if (k->watched) c.textCenter(Canvas::W / 2, 138, "WATCHING THIS DEVICE", fg, 1);
     footer(c, k->ignored ? "H:HUNT  I:STOP IGNORING  M:INFO  ESC:CLOSE"
-            : k->watched ? "H:HUNT W:UNWATCH I:IGNORE M:INFO ESC:CLOSE" : "H:HUNT  W:WATCH  I:IGNORE  M:INFO  ESC:CLOSE", fg, fg);
+            : k->watched ? "H:HUNT W:UNWATCH S:SNOOZE I:IGNORE M:INFO ESC" : "H:HUNT W:WATCH S:SNOOZE I:IGNORE M:INFO ESC:CLOSE", fg, fg);
     c.scanlines();
 }
 
@@ -236,18 +238,20 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
     c.scanlines();
 }
 
-void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected) {
+void drawSettings(Canvas& c, const std::vector<std::pair<std::string, std::string>>& rows, int selected, const std::string& title) {
     c.clear(BG);
-    header(c, "SETTINGS", "");
+    const int n = (int)rows.size(), shown = 7;
+    header(c, title, n > shown ? fmt("%d OF %d", selected + 1, n) : std::string());
     const int rowH = 18, y0 = 27;
-    for (int i = 0; i < (int)rows.size() && i < 7; i++) {
+    int top = selected - (shown - 1); if (top < 0) top = 0;             // scroll only once the highlight reaches the bottom row
+    for (int i = 0; i < shown && top + i < n; i++) {
         const int y = y0 + i * rowH;
         Rgb fg = GREEN, val = AMBER;
-        if (i == selected) { c.fillRect(0, y - 2, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }
-        c.text(6, y, rows[i].first, fg, 2);
-        c.textRight(Canvas::W - 6, y, rows[i].second, val, 2);
+        if (top + i == selected) { c.fillRect(0, y - 2, Canvas::W, rowH - 1, GREEN); fg = BG; val = BG; }
+        c.text(6, y, rows[top + i].first, fg, 2);
+        c.textRight(Canvas::W - 6, y, rows[top + i].second, val, 2);
     }
-    footer(c, "ARROWS:MOVE   OK:CHANGE   ESC:BACK");
+    footer(c, top + shown < n ? "ARROWS:MOVE (MORE BELOW)   OK:CHANGE   ESC:BACK" : "ARROWS:MOVE   OK:CHANGE   ESC:BACK");
     c.scanlines();
 }
 

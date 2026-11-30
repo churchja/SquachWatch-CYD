@@ -52,9 +52,12 @@ script and prints where each key press lands; it is part of `make test`.
 | --- | --- | --- |
 | ALERTS | ON, OFF | Off: nothing takes over the screen; contacts still go to the log |
 | SOUND | ON, OFF | Off: no clicks, alert sounds or hunt ticks |
+| QUIET FOR | OFF, 30 MIN, 60 MIN, 240 MIN | Holds every alert for that long, then switches itself back off. The home screen counts it down. Not kept across a restart |
+| ALERT FILTER | ALL, LIKELY+, SURE ONLY | The lowest confidence allowed to take over the screen. Lower ones still go to the lists and the log. A watched device always gets through |
+| TYPES | opens a list | Each kind of device on or off. An off type is treated as an ordinary device: listed, never flagged, never logged. Retail beacons and smart speakers start off |
 | ALERT TIME | 6 S, 15 S, UNTIL KEY | How long an alert card stays up |
 | TRACKERS | ALERT, LOG ONLY | Log only: tracker tags are recorded but do not alert |
-| WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans. Longer or off spares an SSH session the stutter |
+| WI-FI SCAN | 15 S, 60 S, OFF | Time between Wi-Fi scans |
 | UNIGNORE ALL | count | `OK` clears the ignore list |
 | UNWATCH ALL | count | `OK` clears the watch list |
 
@@ -62,6 +65,7 @@ script and prints where each key press lands; it is part of `make test`.
 
 | Key | Does |
 | --- | --- |
+| `S` | Snooze this one device: each press steps 10 minutes, 30, 1 hour, 4 hours, then off. No alerts from it until the time is up. Not kept across a restart |
 | `I` | Ignore: the device moves to the IGNORED list and never alerts again, across restarts. Open it there and press `I` again to bring it back |
 | `W` | Watch: alert again each time the device comes back after a minute or more of silence. `W` again turns it off |
 | `H` | Hunt: a large signal meter that says whether you are getting closer |

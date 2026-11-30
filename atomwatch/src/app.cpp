@@ -6,7 +6,7 @@ const char* App::name(Screen s) {
     switch (s) {
         case Screen::BOOT: return "BOOT"; case Screen::HOME: return "HOME"; case Screen::LOG: return "LOG";
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
-        case Screen::SETTINGS: return "SETTINGS"; default: return "CONFIRM_EXIT";
+        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; default: return "CONFIRM_EXIT";
     }
 }
 
@@ -53,19 +53,32 @@ void App::follow(const std::vector<const Contact*>& r) {
     if (haveSel_) { std::memcpy(selMac_, r[ui.selected]->mac, 6); selRadio_ = r[ui.selected]->radio; }
 }
 
-static bool isTracker(DetectionType t) {
-    return t == DetectionType::AIRTAG || t == DetectionType::TILE || t == DetectionType::SAMSUNG_TAG || t == DetectionType::GOOGLE_TAG;
-}
 
 void App::open(const Contact& k, Screen back, uint32_t untilMs) {
     std::memcpy(openedMac_, k.mac, 6); openedRadio_ = k.radio; haveOpened_ = true;
     back_ = back; screen_ = Screen::ALERT; alertUntil_ = untilMs;
 }
 
+static bool isTracker(DetectionType t) {
+    return t == DetectionType::AIRTAG || t == DetectionType::TILE || t == DetectionType::SAMSUNG_TAG || t == DetectionType::GOOGLE_TAG;
+}
+
+// The types the owner can switch on and off, in the order shown.
+static const DetectionType FILTERABLE[] = {
+    DetectionType::FLOCK, DetectionType::ALPR, DetectionType::AXON, DetectionType::RAVEN, DetectionType::CAMERA, DetectionType::RING,
+    DetectionType::META, DetectionType::DRONE, DetectionType::AIRTAG, DetectionType::SAMSUNG_TAG, DetectionType::GOOGLE_TAG,
+    DetectionType::TILE, DetectionType::SKIMMER, DetectionType::HACKER, DetectionType::IBEACON, DetectionType::LISTENER,
+};
+static const int QUIET_MIN[] = {0, 30, 60, 240};
+
 std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
+    int off = 0; for (DetectionType t : FILTERABLE) off += cfg_.typesOff >> (unsigned)t & 1u;
     return {
         {"ALERTS", cfg_.alerts ? "ON" : "OFF"},
         {"SOUND", cfg_.sound ? "ON" : "OFF"},
+        {"QUIET FOR", ui.quietLeftMin > 0 ? std::to_string(ui.quietLeftMin) + " MIN" : "OFF"},
+        {"ALERT FILTER", cfg_.alertFilter == 0 ? "ALL" : cfg_.alertFilter == 1 ? "LIKELY+" : "SURE ONLY"},
+        {"TYPES", off == 0 ? "ALL ON  >" : std::to_string(off) + " OFF  >"},
         {"ALERT TIME", cfg_.alertSeconds == 0 ? "UNTIL KEY" : std::to_string(cfg_.alertSeconds) + " S"},
         {"TRACKERS", cfg_.trackerAlerts ? "ALERT" : "LOG ONLY"},
         {"WI-FI SCAN", cfg_.wifiSeconds == 0 ? "OFF" : std::to_string(cfg_.wifiSeconds) + " S"},
@@ -74,14 +87,29 @@ std::vector<std::pair<std::string, std::string>> App::settingsRows() const {
     };
 }
 
+std::vector<std::pair<std::string, std::string>> App::typeRows() const {
+    std::vector<std::pair<std::string, std::string>> rows;
+    for (DetectionType t : FILTERABLE) rows.push_back({shortKind(t), cfg_.typesOff >> (unsigned)t & 1u ? "OFF" : "ON"});
+    return rows;
+}
+
+// Whether a flagged device may take over the screen and sound. It is in the log either way.
+bool App::mayAlert(const Contact& k, Heard h, uint32_t nowMs) const {
+    if (!cfg_.alerts) return false;
+    if (quietUntil_ && nowMs < quietUntil_) return false;                               // QUIET FOR
+    if (k.snoozeUntilMs > nowMs) return false;                                          // this device is snoozed
+    if (isTracker(k.type) && !cfg_.trackerAlerts && h == Heard::NEW_FLAGGED) return false;
+    if (h == Heard::NEW_FLAGGED && (int)k.conf < cfg_.alertFilter) return false;        // a watched device always gets through
+    return true;
+}
+
 void App::heard(const Observation& o, uint32_t nowMs) {
     const Heard h = store_.ingest(o);
     if (h == Heard::NOTHING) return;
     const Contact* k = store_.find(o.radio, o.mac);
     if (!k) return;
     if (hooks_.flagged) hooks_.flagged(*k, h);
-    if (!cfg_.alerts) return;                                           // quiet: it is in the log
-    if (isTracker(k->type) && !cfg_.trackerAlerts && h == Heard::NEW_FLAGGED) return;
+    if (!mayAlert(*k, h, nowMs)) return;                                // quiet: it is in the log
     // The boot screen waits for a key. Hold the alert until the owner is past it.
     if (screen_ == Screen::BOOT) { pending_ = true; std::memcpy(pendingMac_, o.mac, 6); pendingRadio_ = o.radio; return; }
     // Only the home screen, the log and an alert that has run its time can be taken over.
@@ -100,6 +128,8 @@ void App::tick(uint32_t nowMs) {
     if ((screen_ == Screen::ALERT || screen_ == Screen::HUNT || screen_ == Screen::INFO) && !opened()) {
         haveOpened_ = false; alertUntil_ = 0; screen_ = back_;
     }
+    if (quietUntil_ && nowMs >= quietUntil_) { quietUntil_ = 0; quietChoice_ = 0; }
+    ui.quietLeftMin = quietUntil_ ? (int)((quietUntil_ - nowMs + 59999) / 60000) : 0;
     ui.cardPos = ui.cardCount = 0;
     if (screen_ == Screen::ALERT) {
         const auto v = cardRows();
@@ -140,7 +170,8 @@ bool App::key(Key k, uint32_t nowMs) {
     if (screen_ != was) { if (was != Screen::BOOT) sfx(Sfx::CLACK); }
     else if (row != ui.selected || srow != setRow_ || hadOpen != haveOpened_ || std::memcmp(mac, openedMac_, 6) != 0
              || (was == Screen::SETTINGS && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT))
-             || (was == Screen::ALERT && (k == Key::W || k == Key::I))) sfx(Sfx::CLICK);
+             || ((was == Screen::SETTINGS || was == Screen::TYPES) && (k == Key::OK || k == Key::LEFT || k == Key::RIGHT || k == Key::UP || k == Key::DOWN))
+             || (was == Screen::ALERT && (k == Key::W || k == Key::I || k == Key::S))) sfx(Sfx::CLICK);
     return stay;
 }
 
@@ -194,6 +225,15 @@ bool App::press(Key k, uint32_t nowMs) {
             ui.huntDbm = cur->rssi; ui.huntTrend = 0; screen_ = Screen::HUNT;
         } else if (cur && k == Key::M) {
             screen_ = Screen::INFO;
+        } else if (cur && k == Key::S && !cur->ignored) {
+            // Each press steps the snooze: 10 minutes, 30, an hour, four hours, then off again.
+            static const int STEPS[] = {10, 30, 60, 240};
+            const uint32_t left = cur->snoozeUntilMs > nowMs ? (cur->snoozeUntilMs - nowMs) / 60000 : 0;
+            int next = -1;
+            for (int i = 0; i < 4; i++) if ((uint32_t)STEPS[i] > left + (left ? 1 : 0)) { next = STEPS[i]; break; }
+            store_.setSnooze(openedRadio_, openedMac_, next < 0 ? 0 : nowMs + (uint32_t)next * 60000u);
+            ui.notice = next < 0 ? "SNOOZE OFF" : next < 60 ? "SNOOZED " + std::to_string(next) + " MIN" : "SNOOZED " + std::to_string(next / 60) + " HR";
+            noticeUntil_ = nowMs + 1500;
         } else if (cur && k == Key::W && !cur->ignored) {
             const bool on = !cur->watched;
             store_.setWatched(openedRadio_, openedMac_, on, std::string(kindOf(*cur)) + " " + titleOf(*cur));
@@ -231,20 +271,41 @@ bool App::press(Key k, uint32_t nowMs) {
         return true;
 
     case Screen::SETTINGS: {
-        const int n = (int)settingsRows().size();
+        const auto rowsNow = settingsRows();
+        const int n = (int)rowsNow.size();
+        const std::string row = rowsNow[setRow_].first;
         if (k == Key::UP) { if (setRow_ > 0) setRow_--; }
         else if (k == Key::DOWN) { if (setRow_ + 1 < n) setRow_++; }
         else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
-            if (setRow_ == 0) cfg_.alerts = !cfg_.alerts;
-            else if (setRow_ == 1) cfg_.sound = !cfg_.sound;
-            else if (setRow_ == 2) cfg_.alertSeconds = cfg_.alertSeconds == 6 ? 15 : cfg_.alertSeconds == 15 ? 0 : 6;
-            else if (setRow_ == 3) cfg_.trackerAlerts = !cfg_.trackerAlerts;
-            else if (setRow_ == 4) { cfg_.wifiSeconds = cfg_.wifiSeconds == 15 ? 60 : cfg_.wifiSeconds == 60 ? 0 : 15; if (hooks_.wifiPeriod) hooks_.wifiPeriod(cfg_.wifiSeconds); }
-            else if (setRow_ == 5 && k == Key::OK) { store_.clearIgnored(); if (hooks_.saveLists) hooks_.saveLists(); }
-            else if (setRow_ == 6 && k == Key::OK) { store_.clearWatched(); if (hooks_.saveLists) hooks_.saveLists(); }
+            if (row == "ALERTS") cfg_.alerts = !cfg_.alerts;
+            else if (row == "SOUND") cfg_.sound = !cfg_.sound;
+            else if (row == "QUIET FOR") {              // not saved: it ends by itself
+                quietChoice_ = (quietChoice_ + 1) % 4;
+                quietUntil_ = QUIET_MIN[quietChoice_] ? nowMs + (uint32_t)QUIET_MIN[quietChoice_] * 60000u : 0;
+            }
+            else if (row == "ALERT FILTER") cfg_.alertFilter = (cfg_.alertFilter + 1) % 3;
+            else if (row == "TYPES") { typeRow_ = 0; screen_ = Screen::TYPES; }
+            else if (row == "ALERT TIME") cfg_.alertSeconds = cfg_.alertSeconds == 6 ? 15 : cfg_.alertSeconds == 15 ? 0 : 6;
+            else if (row == "TRACKERS") cfg_.trackerAlerts = !cfg_.trackerAlerts;
+            else if (row == "WI-FI SCAN") { cfg_.wifiSeconds = cfg_.wifiSeconds == 15 ? 60 : cfg_.wifiSeconds == 60 ? 0 : 15; if (hooks_.wifiPeriod) hooks_.wifiPeriod(cfg_.wifiSeconds); }
+            else if (row == "UNIGNORE ALL" && k == Key::OK) { store_.clearIgnored(); if (hooks_.saveLists) hooks_.saveLists(); }
+            else if (row == "UNWATCH ALL" && k == Key::OK) { store_.clearWatched(); if (hooks_.saveLists) hooks_.saveLists(); }
             if (hooks_.saveSettings) hooks_.saveSettings();
         }
         else if (k == Key::BACK || k == Key::S) screen_ = Screen::HOME;
+        return true;
+    }
+
+    case Screen::TYPES: {
+        const int n = (int)(sizeof FILTERABLE / sizeof FILTERABLE[0]);
+        if (k == Key::UP) { if (typeRow_ > 0) typeRow_--; }
+        else if (k == Key::DOWN) { if (typeRow_ + 1 < n) typeRow_++; }
+        else if (k == Key::OK || k == Key::LEFT || k == Key::RIGHT) {
+            cfg_.typesOff ^= 1u << (unsigned)FILTERABLE[typeRow_];
+            store_.setTypesOff(cfg_.typesOff);
+            if (hooks_.saveSettings) hooks_.saveSettings();
+        }
+        else if (k == Key::BACK || k == Key::S) screen_ = Screen::SETTINGS;
         return true;
     }
     }
@@ -260,6 +321,7 @@ void App::draw(Canvas& c) {
         case Screen::HUNT:  drawHunt(c, ui, opened()); break;
         case Screen::INFO:  drawInfo(c, ui, opened()); break;
         case Screen::SETTINGS: drawSettings(c, settingsRows(), setRow_); break;
+        case Screen::TYPES: drawSettings(c, typeRows(), typeRow_, "TYPES TO FLAG"); break;
         case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
     }
 }
