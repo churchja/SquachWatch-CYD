@@ -1,9 +1,11 @@
 boot 320x170 0d33903c
-home 320x170 ceacada4
-log 320x170 d6f4d26f
-alert 320x170 9ecd7afe
-hunt 320x170 09a9371a
-info 320x170 7f400e91
+home 320x170 097dd79c
+log 320x170 79dfdced
+alert 320x170 19fe9552
+hunt 320x170 c75afbe4
+info 320x170 c2b4720b
 device 320x170 eb4c9fde
+beacon 320x170 038b121e
+beaconinfo 320x170 c52b023b
 settings 320x170 ec4ff182
 confirm 320x170 81b3076e

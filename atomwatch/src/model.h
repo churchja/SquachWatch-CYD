@@ -43,6 +43,19 @@ const char* kindOf(const Contact& k);
 // The best few words to tell one device from another: what matched, else its name, else its address.
 std::string titleOf(const Contact& k);
 
+// What an iBeacon says about itself. The UUID names the deployment (one company's or one
+// chain's beacons share it), major usually the site, minor the individual unit.
+struct Beacon {
+    bool     have = false;
+    uint8_t  uuid[16] = {0};
+    uint16_t major = 0, minor = 0;
+    int8_t   txPower = 0;                 // the signal it claims to have at one metre, dBm
+};
+std::string beaconUuid(const Beacon& b);                  // 8-4-4-4-12 hex
+// A rough distance in metres from the claimed one-metre power and the signal heard. Walls,
+// bodies and shelving throw it off by a factor of two or more; -1 if it cannot be worked out.
+double beaconMetres(const Beacon& b, int rssi);
+
 struct Contact {
     uint8_t       mac[6] = {0};
     Radio         radio = Radio::BLE;
@@ -53,6 +66,7 @@ struct Contact {
     int8_t        rssi = 0;
     uint32_t      firstMs = 0, lastMs = 0;
     uint32_t      seen = 0;
+    Beacon        beacon;                 // iBeacons only
     RemoteId::Info rid;                   // drones only
     bool          ignored = false;        // on the owner's ignore list: counted, never flagged or alerted
     uint32_t      snoozeUntilMs = 0;      // no alerts from this device before this time; not kept between runs
@@ -92,6 +106,7 @@ public:
     unsigned countRadio(Radio r) const;
     unsigned countType(DetectionType t) const;
     unsigned countFlagged() const;
+    unsigned countBeaconUuid(const uint8_t* uuid) const;      // beacons in range sharing a UUID, this one included
     const Contact* find(Radio r, const uint8_t* mac) const;
     // Ordinary contacts not heard for `ageMs` are forgotten; flagged ones are kept.
     void prune(uint32_t nowMs, uint32_t ageMs);

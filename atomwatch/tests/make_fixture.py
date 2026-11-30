@@ -31,6 +31,10 @@ rows = [
   ("BLE",  60000, "C1:00:00:00:00:02", -55, ad(0xFF, bytes([0x4C, 0x00, 0x12, 0x19, 0x10]) + bytes(24))),
   # An ordinary Apple device (Nearby Info). Apple's company ID with no Find My frame is NOT a tracker.
   ("BLE",  61000, "C1:00:00:00:00:0A", -48, ad(0x01, b"\x1a") + ad(0xFF, bytes([0x4C, 0x00, 0x10, 0x05, 0x01, 0x18, 0xAA, 0xBB, 0xCC]))),
+  # Retail proximity beacons (iBeacon): two units of one deployment, one of another. Made-up UUIDs.
+  ("BLE",  62000, "E1:00:00:00:00:01", -62, ad(0x01, b"\x06") + ad(0xFF, bytes([0x4C, 0x00, 0x02, 0x15]) + bytes.fromhex("A70B11C2D3E44F5A8B6C7D8E9FA0B1C2") + bytes([0x00, 0x64, 0x0B, 0xB9, 0xC5]))),
+  ("BLE",  62500, "E1:00:00:00:00:02", -78, ad(0x01, b"\x06") + ad(0xFF, bytes([0x4C, 0x00, 0x02, 0x15]) + bytes.fromhex("A70B11C2D3E44F5A8B6C7D8E9FA0B1C2") + bytes([0x00, 0x64, 0x0B, 0xBA, 0xC5]))),
+  ("BLE",  63000, "E1:00:00:00:00:03", -85, ad(0x01, b"\x06") + ad(0xFF, bytes([0x4C, 0x00, 0x02, 0x15]) + bytes.fromhex("5E1F00D4C3B24A19887766554433221F") + bytes([0x00, 0x07, 0x00, 0x2A, 0xBF]))),
 ]
 out = []
 for r in rows:

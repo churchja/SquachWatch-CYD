@@ -13,7 +13,7 @@ const char* App::name(Screen s) {
 const char* App::name(List l) {
     switch (l) {
         case List::FLAGGED: return "FLAGGED"; case List::ALL: return "ALL DEVICES"; case List::WIFI: return "WI-FI";
-        case List::BLUETOOTH: return "BLUETOOTH"; default: return "IGNORED";
+        case List::BLUETOOTH: return "BLUETOOTH"; case List::BEACONS: return "BEACONS"; default: return "IGNORED";
     }
 }
 
@@ -24,6 +24,7 @@ std::vector<const Contact*> App::rows() const {
         if (c.ignored != (list_ == List::IGNORED)) continue;
         if (list_ == List::WIFI && c.radio != Radio::WIFI) continue;
         if (list_ == List::BLUETOOTH && c.radio != Radio::BLE) continue;
+        if (list_ == List::BEACONS && c.type != DetectionType::IBEACON) continue;
         out.push_back(&c);
     }
     // Strongest signal first, in 8 dB steps so rows do not swap on every small flicker.
@@ -204,6 +205,7 @@ bool App::press(Key k, uint32_t nowMs) {
 
     case Screen::HOME:
         if (k == Key::L) showList(store_.countFlagged() ? List::FLAGGED : List::ALL);
+        else if (k == Key::B) showList(List::BEACONS);  // every retail beacon in range
         else if (k == Key::D) showList(List::WIFI);     // scan view: every network, then every Bluetooth device
         else if (k == Key::OK) {                        // newest contact's card; with nothing flagged, every device heard
             if (const Contact* last = store_.latestFlagged()) open(*last, Screen::HOME, 0);
@@ -225,10 +227,10 @@ bool App::press(Key k, uint32_t nowMs) {
     case Screen::LOG:
         if (k == Key::UP) { if (ui.selected > 0) ui.selected--; follow(r); }
         else if (k == Key::DOWN) { if (ui.selected + 1 < rows) ui.selected++; follow(r); }
-        else if (k == Key::RIGHT) showList((List)(((int)list_ + 1) % 5));
-        else if (k == Key::LEFT) showList((List)(((int)list_ + 4) % 5));
+        else if (k == Key::RIGHT) showList((List)(((int)list_ + 1) % 6));
+        else if (k == Key::LEFT) showList((List)(((int)list_ + 5) % 6));
         else if (k == Key::OK) { if (ui.selected < rows) open(*r[ui.selected], Screen::LOG, 0); }   // opened by hand: stays until a key
-        else if (k == Key::BACK || k == Key::L || k == Key::D) screen_ = Screen::HOME;
+        else if (k == Key::BACK || k == Key::L || k == Key::D || k == Key::B) screen_ = Screen::HOME;
         return true;
 
     case Screen::ALERT: {

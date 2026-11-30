@@ -254,11 +254,16 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("ESC", Key::BACK);
     press("right (wi-fi)", Key::RIGHT);
     press("right (bluetooth)", Key::RIGHT);
+    press("right (beacons)", Key::RIGHT);
+    press("OK (open a beacon)", Key::OK);
+    press("ESC", Key::BACK);
     press("right (ignored)", Key::RIGHT);
     press("OK (open the ignored device)", Key::OK);
     press("I (stop ignoring)", Key::I);                          // the card stays; it is flagged again
     press("ESC", Key::BACK);
     press("right (flagged)", Key::RIGHT);
+    press("ESC", Key::BACK);
+    press("B (beacons)", Key::B);
     press("ESC", Key::BACK);
     press("D (scan view)", Key::D);                              // straight to what the radios hear
     press("ESC", Key::BACK);
@@ -466,6 +471,12 @@ int main(int argc, char** argv) {
         else if (screen == "alert") drawAlert(c, ui, store);
         else if (screen == "hunt") { const Contact* k = store.latestFlagged(); if (k) { ui.huntDbm = k->rssi; ui.huntTrend = 1; } drawHunt(c, ui, k); }
         else if (screen == "info") drawInfo(c, ui, store.latestFlagged());
+        else if (screen == "beacon" || screen == "beaconinfo") {   // a retail beacon's card and its info page
+            const Contact* b = nullptr;
+            for (const Contact& k : store.all()) if (k.beacon.have) { b = &k; break; }
+            if (!b) return usage();
+            if (screen == "beacon") drawAlert(c, ui, store, b); else drawInfo(c, ui, b);
+        }
         else if (screen == "device") {                  // the card of an ordinary, unflagged device
             const Contact* plain = nullptr;
             for (const Contact& k : store.all()) if (k.type == DetectionType::UNKNOWN) { plain = &k; break; }

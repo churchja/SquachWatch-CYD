@@ -30,7 +30,7 @@ letters work as arrows with or without `Fn`, and holding one repeats it.
 | --- | --- | --- |
 | Boot | Starting the app | Any key: home. It waits for you; an alert that arrives meanwhile shows afterwards |
 | Home (radar) | From boot, or `ESC` from the lists, settings or a card | `OK` the newest contact's card (with nothing flagged: the list of all devices), `L` lists, `S` settings, `ESC` asks to exit |
-| Lists | `L` on home, or `D` for the scan view | Five lists: FLAGGED, ALL DEVICES, WI-FI, BLUETOOTH, IGNORED. `D` on home opens WI-FI directly: every network and Bluetooth device heard, strongest first. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
+| Lists | `L` on home, or `D` for the scan view | Six lists: FLAGGED, ALL DEVICES, WI-FI, BLUETOOTH, BEACONS, IGNORED. `B` on home opens BEACONS directly. `D` on home opens WI-FI directly: every network and Bluetooth device heard, strongest first. Left and right step between them, up and down move, `OK` opens the card of any device, `ESC` or `L` home |
 | Card | `OK` on home or in a list, or by itself when something new is flagged | Arrows step to the next or previous device's card, `H` hunt, `W` watch on or off, `I` ignore (on an ignored device: stop ignoring), `M` more info, `ESC` or `OK` close. Other keys do nothing |
 | Hunt, More info | `H` or `M` on a card | Any key: back to the card |
 | Settings | `S` on home | Arrows move, `OK` changes, `ESC` or `S` home |
@@ -205,3 +205,25 @@ Only tracker tags (AirTag, Samsung, Google, Tile) count toward a flood, so a
 shop full of retail beacons never sets it off. A tag swept up in a flood that
 is still being heard half a minute later is treated as real and flagged.
 Watched and ignored tags are left alone.
+
+## Retail beacons
+
+Shops and venues use iBeacons so their apps can tell where a phone is. Each one
+broadcasts three numbers, and ATOMWATCH decodes them:
+
+| Number | What it usually means |
+|---|---|
+| UUID | Whose beacon it is. One company's or one chain's beacons share it |
+| Major, shown as SITE | Which store or building |
+| Minor, shown as UNIT | Which individual beacon |
+
+`B` on the home screen lists every beacon in range, strongest first. Each row
+shows the first four characters of the UUID, then site/unit. A beacon's card
+shows its site and unit, how many others in range share its UUID, and a rough
+distance; the info page (`M`) has the full UUID. The log file records all three.
+
+The distance comes from the signal strength the beacon says it has at one metre.
+Shelving, walls and people throw it off by a factor of two or more, so read it
+as near, mid or far. Site and unit are the common convention, not a rule: an
+owner can use the two numbers however they like. ATOMWATCH does not name the
+owner, because there is no public register of beacon UUIDs.

@@ -1,3 +1,5 @@
+#include <cmath>
+#include <cstdio>
 // ATOMWATCH model. New code for this fork (GPL-3.0-or-later).
 #include "model.h"
 #include "signatures.h"   // upstream tables and lookups
@@ -83,6 +85,8 @@ static Verdict classifyBle(const Observation& o) {
             }
         } else if (type == 0xFF && dn >= 2) {                        // manufacturer data
             const uint16_t id = (uint16_t)(d[0] | (d[1] << 8));
+            // An iBeacon is an exact, fixed layout, so this is certain where the company ID alone is not.
+            if (isIBeacon(d, (uint8_t)std::min<size_t>(dn, 255))) return hit(DetectionType::IBEACON, Confidence::HIGH_CONF, "IBEACON");
             const DetectionType t = lookupMfgId(id);
             // Apple's company ID alone is every iPhone, Mac and pair of AirPods. Upstream
             // only calls it a tracker when the Find My payload check passes as well, and
@@ -138,6 +142,35 @@ static void mergeRid(Contact& c, const Observation& o) {
     else RemoteId::mergeBeacon(o.payload.data(), (uint16_t)o.payload.size(), c.rid, o.tMs);
 }
 
+std::string beaconUuid(const Beacon& b) {
+    char s[40];
+    std::snprintf(s, sizeof s, "%02X%02X%02X%02X-%02X%02X-%02X%02X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+                  b.uuid[0], b.uuid[1], b.uuid[2], b.uuid[3], b.uuid[4], b.uuid[5], b.uuid[6], b.uuid[7],
+                  b.uuid[8], b.uuid[9], b.uuid[10], b.uuid[11], b.uuid[12], b.uuid[13], b.uuid[14], b.uuid[15]);
+    return s;
+}
+double beaconMetres(const Beacon& b, int rssi) {
+    if (!b.have || b.txPower >= 0 || b.txPower < -100) return -1;       // an unset or nonsense calibration value
+    return std::pow(10.0, (b.txPower - rssi) / 20.0);
+}
+// Fill in the beacon's own numbers from its advertisement.
+static void mergeBeacon(Contact& c, const Observation& o) {
+    if (c.type != DetectionType::IBEACON || o.radio != Radio::BLE) return;
+    const std::vector<uint8_t>& p = o.payload;
+    for (size_t i = 0; i + 1 < p.size(); ) {
+        const size_t len = p[i];
+        if (len == 0 || i + 1 + len > p.size()) break;
+        if (p[i + 1] == 0xFF && len - 1 >= 25 && isIBeacon(&p[i + 2], (uint8_t)(len - 1))) {
+            const uint8_t* d = &p[i + 2];
+            c.beacon.have = true; std::memcpy(c.beacon.uuid, d + 4, 16);
+            c.beacon.major = (uint16_t)(d[20] << 8 | d[21]); c.beacon.minor = (uint16_t)(d[22] << 8 | d[23]);
+            c.beacon.txPower = (int8_t)d[24];
+            return;
+        }
+        i += 1 + len;
+    }
+}
+
 static bool marked(const std::vector<Mark>& v, Radio r, const uint8_t* mac) {
     for (const Mark& m : v) if (m.radio == r && std::memcmp(m.mac, mac, 6) == 0) return true;
     return false;
@@ -183,6 +216,10 @@ const char* kindOf(const Contact& k) {
     return k.type != DetectionType::UNKNOWN ? shortKind(k.type) : k.radio == Radio::BLE ? "BLUETOOTH" : "WI-FI";
 }
 std::string titleOf(const Contact& k) {
+    if (k.type == DetectionType::IBEACON && k.beacon.have) {           // deployment (start of its UUID), then site/unit
+        char s[24]; std::snprintf(s, sizeof s, "%02X%02X %u/%u", k.beacon.uuid[0], k.beacon.uuid[1], k.beacon.major, k.beacon.minor);
+        return s;
+    }
     if (k.type != DetectionType::UNKNOWN && !k.label.empty()) return k.label;
     return k.name.empty() ? macStr(k.mac) : k.name;
 }
@@ -209,7 +246,7 @@ Heard ContactStore::ingest(const Observation& o) {
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
-        mergeRid(c, o);
+        mergeRid(c, o); mergeBeacon(c, o);
         if (c.spam) {                                  // swept up in a flood, but it has stayed around: a real tag after all
             if (c.seen >= 6 && o.tMs - c.firstMs > FLOOD_QUIET_MS) { c.spam = false; return c.ignored ? Heard::NOTHING : Heard::NEW_FLAGGED; }
             return Heard::NOTHING;
@@ -225,7 +262,7 @@ Heard ContactStore::ingest(const Observation& o) {
     c.rssi = o.rssi; c.firstMs = c.lastMs = o.tMs; c.seen = 1; c.name = heardName;
     c.ignored = marked(ignored_, o.radio, o.mac);
     c.watched = marked(watched_, o.radio, o.mac);
-    mergeRid(c, o);
+    mergeRid(c, o); mergeBeacon(c, o);
     if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
         auto victim = contacts_.end();
         for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
@@ -282,6 +319,11 @@ unsigned ContactStore::countRadio(Radio r) const {
 }
 unsigned ContactStore::countType(DetectionType t) const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type == t; return n;
+}
+unsigned ContactStore::countBeaconUuid(const uint8_t* uuid) const {
+    unsigned n = 0;
+    for (const Contact& c : contacts_) n += c.beacon.have && std::memcmp(c.beacon.uuid, uuid, 16) == 0;
+    return n;
 }
 unsigned ContactStore::countFlagged() const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type != DetectionType::UNKNOWN && !c.ignored && !c.spam; return n;

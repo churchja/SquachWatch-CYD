@@ -63,6 +63,7 @@ bool appendLog(const std::string& path, const Contact& c, time_t when, const cha
     char t[32]; tm lt; localtime_r(&when, &lt);
     std::strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", &lt);
     std::string label = c.label;
+    if (c.beacon.have) label += " uuid=" + beaconUuid(c.beacon) + " major=" + std::to_string(c.beacon.major) + " minor=" + std::to_string(c.beacon.minor);
     for (char& ch : label) if (ch == ',' || ch == '\n' || ch == '\r') ch = ' ';
     out << t << ',' << event << ',' << (c.radio == Radio::BLE ? "BLE" : "WIFI") << ',' << macStr(c.mac) << ','
         << detectionTypeName(c.type) << ',' << label << ',' << (int)c.rssi << '\n';

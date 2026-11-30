@@ -24,7 +24,7 @@ private:
 // If a backlight is exposed and switched off, switch it on. Returns a line saying what it found.
 std::string backlightOn();
 
-enum class Key { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, QUIT, S, L, D, H, W, I, M, OTHER };
+enum class Key { NONE, UP, DOWN, LEFT, RIGHT, OK, BACK, QUIT, S, L, D, H, W, I, M, B, OTHER };
 
 class Keyboard {
 public:

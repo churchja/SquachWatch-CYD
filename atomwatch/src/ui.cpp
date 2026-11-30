@@ -107,7 +107,7 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
     else if (u.quietLeftMin > 0) c.text(x, 134, fmt("ALERTS QUIET FOR %d MORE MIN  (S: SETTINGS)", u.quietLeftMin), AMBER, 1);
     else c.text(x, 134, u.status, SOFT, 1);
 
-    footer(c, s.latestFlagged() ? "OK:LAST CONTACT  D:SCAN  L:LISTS  S:SET  ESC:EXIT" : "OK:ALL DEVICES  D:SCAN  L:LISTS  S:SET  ESC:EXIT");
+    footer(c, s.latestFlagged() ? "OK:LAST  D:SCAN  B:BEACONS  L:LISTS  S:SET  ESC:EXIT" : "OK:ALL  D:SCAN  B:BEACONS  L:LISTS  S:SET  ESC:EXIT");
     c.scanlines();
 }
 
@@ -127,10 +127,10 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
         c.text(6, y, clockAt(u, k.lastMs), fg, 2);
         c.text(78, y, clip(kindOf(k), 9), kindCol, 2);
         if (k.watched) c.text(190, y + 4, "W", fg, 1);
-        c.text(198, y + 4, clip(upper(titleOf(k)), 12), fg, 1);
+        c.text(198, y + 4, clip(upper(titleOf(k)), 13), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
     }
-    if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : title == "WI-FI" ? "NO WI-FI HEARD YET" : title == "BLUETOOTH" ? "NO BLUETOOTH HEARD YET" : "NO DEVICES NEARBY", SOFT, 2);
+    if (f.empty()) c.textCenter(Canvas::W / 2, 80, title == "FLAGGED" ? "NOTHING FLAGGED YET" : title == "IGNORED" ? "NOTHING IGNORED" : title == "WI-FI" ? "NO WI-FI HEARD YET" : title == "BLUETOOTH" ? "NO BLUETOOTH HEARD YET" : title == "BEACONS" ? "NO BEACONS HEARD YET" : "NO DEVICES NEARBY", SOFT, 2);
     if (u.logTop > 0) c.text(Canvas::W - 12, 25, "^", SOFT, 1);                                   // more above
     if (u.logTop + rows < (int)f.size()) c.text(Canvas::W - 12, Canvas::H - 24, "v", SOFT, 1);     // more below
     footer(c, "LEFT/RIGHT:OTHER LISTS  OK:OPEN CARD  ESC:BACK");
@@ -156,7 +156,15 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     auto row = [&](int y, const char* label, const std::string& v) {
         c.text(x, y, label, fg, 2); c.textRight(xr, y, clip(v, 18), fg, 2);
     };
+    const bool bcn = k->type == DetectionType::IBEACON && k->beacon.have;
     row(32, "TYPE", plain ? "NOT FLAGGED" : detectionTypeName(k->type));
+    if (bcn) {                                          // a beacon's card is about which one it is and how near
+        row(51, "SITE / UNIT", fmt("%u / %u", k->beacon.major, k->beacon.minor));
+        const unsigned same = s.countBeaconUuid(k->beacon.uuid);
+        row(70, "SAME OWNER", same > 1 ? fmt("%u IN RANGE", same) : std::string("ONLY THIS ONE"));
+        const double m = beaconMetres(k->beacon, k->rssi);
+        row(89, "DISTANCE", m < 0 ? std::string("UNKNOWN") : m < 1 ? std::string("UNDER 1 M") : fmt("ABOUT %d M", (int)std::lround(m)));
+    } else {
     if (k->type == DetectionType::DRONE && k->rid.haveBasic) row(51, "SERIAL", clip(k->rid.serial, 16));
     else if (plain) row(51, k->name.empty() ? "ADDR" : "NAME", upper(titleOf(*k)));
     else row(51, "MATCH", upper(k->label));
@@ -164,6 +172,7 @@ void drawAlert(Canvas& c, const UiCtx& u, const ContactStore& s, const Contact* 
     else row(70, "SEEN", fmt("%u TIME%s", k->seen, k->seen == 1 ? "" : "S"));
     const char* conf = k->conf == Confidence::HIGH_CONF ? "SURE" : k->conf == Confidence::MED_CONF ? "LIKELY" : "MAYBE";
     if (plain) row(89, "LAST HEARD", clockAt(u, k->lastMs)); else row(89, "CONFIDENCE", conf);
+    }
 
     c.text(x, 112, "SIGNAL", fg, 2);
     int lit = (100 + (int)k->rssi) / 6; if (lit < 0) lit = 0; if (lit > 10) lit = 10;   // -100 dBm = 0, -40 = 10
@@ -227,13 +236,17 @@ void drawInfo(Canvas& c, const UiCtx& u, const Contact* k) {
                                "You can still hunt it by signal, watch for it coming back, or ignore it." : explainType(k->type);
     for (const std::string& line : wrap(what, 51)) { if (y > 92) break; c.text(6, y, line, GREEN, 1); y += 10; }
     c.hline(6, 100, Canvas::W - 12, DIM);
+    if (k->type == DetectionType::IBEACON && k->beacon.have) {
+        c.text(6, 105, "UUID: " + beaconUuid(k->beacon), SOFT, 1);
+        c.text(6, 138, fmt("SITE %u  UNIT %u  CLAIMS %d dBm AT 1 M", k->beacon.major, k->beacon.minor, (int)k->beacon.txPower), AMBER, 1);
+    } else
     c.text(6, 105, plain ? "NAME: " + clip(upper(k->name.empty() ? "NONE GIVEN" : k->name), 44) : "WHY:  MATCHED " + clip(upper(k->label), 36), SOFT, 1);
     c.text(6, 116, fmt("SEEN: %u TIME%s   FIRST %s   LAST %s", k->seen, k->seen == 1 ? "" : "S",
                        clockAt(u, k->firstMs).c_str(), clockAt(u, k->lastMs).c_str()), SOFT, 1);
     c.text(6, 127, std::string("ADDR: ") + macStr(k->mac) + (k->radio == Radio::BLE ? "  BLUETOOTH" : "  WI-FI"), SOFT, 1);
     if (k->type == DetectionType::DRONE && k->rid.haveLoc)
         c.text(6, 138, fmt("AT:   %.4f, %.4f  %d M UP", k->rid.lat, k->rid.lon, (int)std::lround(k->rid.altM)), AMBER, 1);
-    else if (k->radio == Radio::BLE)
+    else if (k->radio == Radio::BLE && !(k->type == DetectionType::IBEACON && k->beacon.have))
         c.text(6, 138, "NOTE: BLUETOOTH ADDRESSES CHANGE OVER TIME", DIM, 1);
     footer(c, "ANY KEY:BACK TO CARD");
     c.scanlines();

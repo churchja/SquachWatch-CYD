@@ -1,77 +1,82 @@
 start                              -> BOOT             flagged=0 row=0
-devices heard during boot          -> BOOT             flagged=8 row=0
-30 s later, still no key           -> BOOT             flagged=8 row=0
-press any key                      -> CARD             flagged=8 row=0
-7 s later (card timed out)         -> HOME             flagged=8 row=0
-press OK (newest contact)          -> CARD             flagged=8 row=0
-press down (next device's card)    -> CARD             flagged=8 row=0
-                                      card 2 of 8
-press up (back to the first)       -> CARD             flagged=8 row=0
-                                      card 1 of 8
-press M (more info)                -> INFO             flagged=8 row=0
-press ESC                          -> CARD             flagged=8 row=0
-press H (hunt)                     -> HUNT             flagged=8 row=0
-press ESC                          -> CARD             flagged=8 row=0
-press an unrelated key (9)         -> CARD             flagged=8 row=0
-press W (watch)                    -> CARD             flagged=8 row=0
-press S (snooze 10 min)            -> CARD             flagged=8 row=0
-press S (snooze 30 min)            -> CARD             flagged=8 row=0
+devices heard during boot          -> BOOT             flagged=11 row=0
+30 s later, still no key           -> BOOT             flagged=11 row=0
+press any key                      -> CARD             flagged=11 row=0
+7 s later (card timed out)         -> HOME             flagged=11 row=0
+press OK (newest contact)          -> CARD             flagged=11 row=0
+press down (next device's card)    -> CARD             flagged=11 row=0
+                                      card 2 of 11
+press up (back to the first)       -> CARD             flagged=11 row=0
+                                      card 1 of 11
+press M (more info)                -> INFO             flagged=11 row=0
+press ESC                          -> CARD             flagged=11 row=0
+press H (hunt)                     -> HUNT             flagged=11 row=0
+press ESC                          -> CARD             flagged=11 row=0
+press an unrelated key (9)         -> CARD             flagged=11 row=0
+press W (watch)                    -> CARD             flagged=11 row=0
+press S (snooze 10 min)            -> CARD             flagged=11 row=0
+press S (snooze 30 min)            -> CARD             flagged=11 row=0
                                       notice: SNOOZED 30 MIN
-press ESC                          -> HOME             flagged=8 row=0
-press L (log)                      -> LOG FLAGGED      flagged=8 row=0
-press down                         -> LOG FLAGGED      flagged=8 row=1
-press down                         -> LOG FLAGGED      flagged=8 row=2
-press down                         -> LOG FLAGGED      flagged=8 row=3
-press down                         -> LOG FLAGGED      flagged=8 row=4
-press down                         -> LOG FLAGGED      flagged=8 row=5
-press down                         -> LOG FLAGGED      flagged=8 row=6
-press down                         -> LOG FLAGGED      flagged=8 row=7
-press down                         -> LOG FLAGGED      flagged=8 row=7
-press down                         -> LOG FLAGGED      flagged=8 row=7
-press OK (open row)                -> CARD             flagged=8 row=7
-press I (ignore)                   -> LOG FLAGGED      flagged=7 row=6
-press right (all devices)          -> LOG ALL DEVICES  flagged=7 row=0
-press down                         -> LOG ALL DEVICES  flagged=7 row=1
-press OK (open an ordinary device) -> CARD             flagged=7 row=1
-press W (watch)                    -> CARD             flagged=7 row=1
-press H (hunt)                     -> HUNT             flagged=7 row=1
-press ESC                          -> CARD             flagged=7 row=1
-press ESC                          -> LOG ALL DEVICES  flagged=7 row=1
-press right (wi-fi)                -> LOG WI-FI        flagged=7 row=0
-press right (bluetooth)            -> LOG BLUETOOTH    flagged=7 row=0
-press right (ignored)              -> LOG IGNORED      flagged=7 row=0
-press OK (open the ignored device) -> CARD             flagged=7 row=0
-press I (stop ignoring)            -> CARD             flagged=8 row=0
-press ESC                          -> LOG IGNORED      flagged=8 row=0
-press right (flagged)              -> LOG FLAGGED      flagged=8 row=0
-press ESC                          -> HOME             flagged=8 row=0
-press D (scan view)                -> LOG WI-FI        flagged=8 row=0
-press ESC                          -> HOME             flagged=8 row=0
-press S (settings)                 -> SETTINGS         flagged=8 row=0
-press down                         -> SETTINGS         flagged=8 row=0
-press down                         -> SETTINGS         flagged=8 row=0
-press OK (quiet for 30 min)        -> SETTINGS         flagged=8 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press L (log)                      -> LOG FLAGGED      flagged=11 row=0
+press down                         -> LOG FLAGGED      flagged=11 row=1
+press down                         -> LOG FLAGGED      flagged=11 row=2
+press down                         -> LOG FLAGGED      flagged=11 row=3
+press down                         -> LOG FLAGGED      flagged=11 row=4
+press down                         -> LOG FLAGGED      flagged=11 row=5
+press down                         -> LOG FLAGGED      flagged=11 row=6
+press down                         -> LOG FLAGGED      flagged=11 row=7
+press down                         -> LOG FLAGGED      flagged=11 row=8
+press down                         -> LOG FLAGGED      flagged=11 row=9
+press OK (open row)                -> CARD             flagged=11 row=9
+press I (ignore)                   -> LOG FLAGGED      flagged=10 row=9
+press right (all devices)          -> LOG ALL DEVICES  flagged=10 row=0
+press down                         -> LOG ALL DEVICES  flagged=10 row=1
+press OK (open an ordinary device) -> CARD             flagged=10 row=1
+press W (watch)                    -> CARD             flagged=10 row=1
+press H (hunt)                     -> HUNT             flagged=10 row=1
+press ESC                          -> CARD             flagged=10 row=1
+press ESC                          -> LOG ALL DEVICES  flagged=10 row=1
+press right (wi-fi)                -> LOG WI-FI        flagged=10 row=0
+press right (bluetooth)            -> LOG BLUETOOTH    flagged=10 row=0
+press right (beacons)              -> LOG BEACONS      flagged=10 row=0
+press OK (open a beacon)           -> CARD             flagged=10 row=0
+press ESC                          -> LOG BEACONS      flagged=10 row=0
+press right (ignored)              -> LOG IGNORED      flagged=10 row=0
+press OK (open the ignored device) -> CARD             flagged=10 row=0
+press I (stop ignoring)            -> CARD             flagged=11 row=0
+press ESC                          -> LOG IGNORED      flagged=11 row=0
+press right (flagged)              -> LOG FLAGGED      flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press B (beacons)                  -> LOG BEACONS      flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press D (scan view)                -> LOG WI-FI        flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press S (settings)                 -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (quiet for 30 min)        -> SETTINGS         flagged=11 row=0
                                       quiet minutes left: 30
-press down                         -> SETTINGS         flagged=8 row=0
-press OK (alert filter)            -> SETTINGS         flagged=8 row=0
-press down                         -> SETTINGS         flagged=8 row=0
-press OK (types)                   -> TYPES            flagged=8 row=0
-press OK (plate cameras off)       -> TYPES            flagged=7 row=0
-press OK (plate cameras on)        -> TYPES            flagged=7 row=0
-press ESC                          -> SETTINGS         flagged=7 row=0
-press down                         -> SETTINGS         flagged=7 row=0
-press OK (change alert time)       -> SETTINGS         flagged=7 row=0
-a device heard while in settings   -> SETTINGS         flagged=8 row=0
-press ESC                          -> HOME             flagged=8 row=0
-press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
-press some other key               -> HOME             flagged=8 row=0
-press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
-press OK                           -> (left the app)   flagged=8 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (alert filter)            -> SETTINGS         flagged=11 row=0
+press down                         -> SETTINGS         flagged=11 row=0
+press OK (types)                   -> TYPES            flagged=11 row=0
+press OK (plate cameras off)       -> TYPES            flagged=10 row=0
+press OK (plate cameras on)        -> TYPES            flagged=10 row=0
+press ESC                          -> SETTINGS         flagged=10 row=0
+press down                         -> SETTINGS         flagged=10 row=0
+press OK (change alert time)       -> SETTINGS         flagged=10 row=0
+a device heard while in settings   -> SETTINGS         flagged=11 row=0
+press ESC                          -> HOME             flagged=11 row=0
+press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
+press some other key               -> HOME             flagged=11 row=0
+press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
+press OK                           -> (left the app)   flagged=11 row=0
 spam flood: 40 fake tags -> SPAM WARNING, flagged=0, counted=40, warnings=1
 spam flood: two minutes on -> HOME, contacts=0, flooding=0
 spam flood: a single tag afterwards -> CARD, flagged=1
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
-sounds: click=27 clack=25 tick=2 alert=1 danger=0
+sounds: click=29 clack=29 tick=2 alert=1 danger=0
 alert_filter=1 types_off=1048576
-saves=10 alert_seconds=15 ignored=0 watched=0
+saves=10 alert_seconds=15 ignored=0 watched=2

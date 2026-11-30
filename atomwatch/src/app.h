@@ -15,8 +15,8 @@
 class App {
 public:
     enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, SPAM, CONFIRM_EXIT };
-    // The list screen shows one of five lists; left and right step between them.
-    enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, IGNORED };
+    // The list screen shows one of six lists; left and right step between them.
+    enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, BEACONS, IGNORED };
 
     // What the app asks of the outside world. Any may be left empty.
     struct Hooks {

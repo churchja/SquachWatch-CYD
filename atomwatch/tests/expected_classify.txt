@@ -10,4 +10,7 @@ WIFI 02:00:00:00:00:07 FLOCK       PLATE CAM HIGH  seen=1 Flock-Setup
 WIFI 02:00:00:00:00:08 AXON        BODY CAM  HIGH  seen=1 Axon-Field
 BLE  C1:00:00:00:00:09 DRONE       DRONE     MED   seen=2 REMOTE ID | serial=ATOMTEST0001 type=QUAD lat=40.0000 lon=-87.5000 alt=120
 BLE  C1:00:00:00:00:0A UNKNOWN     DEVICE    -     seen=1 
-contacts=12 flagged=8
+BLE  E1:00:00:00:00:01 IBEACON     BEACON    HIGH  seen=1 IBEACON
+BLE  E1:00:00:00:00:02 IBEACON     BEACON    HIGH  seen=1 IBEACON
+BLE  E1:00:00:00:00:03 IBEACON     BEACON    HIGH  seen=1 IBEACON
+contacts=15 flagged=11
