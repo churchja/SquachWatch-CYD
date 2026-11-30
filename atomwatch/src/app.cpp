@@ -6,7 +6,7 @@ const char* App::name(Screen s) {
     switch (s) {
         case Screen::BOOT: return "BOOT"; case Screen::HOME: return "HOME"; case Screen::LOG: return "LOG";
         case Screen::ALERT: return "CARD"; case Screen::HUNT: return "HUNT"; case Screen::INFO: return "INFO";
-        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; default: return "CONFIRM_EXIT";
+        case Screen::SETTINGS: return "SETTINGS"; case Screen::TYPES: return "TYPES"; case Screen::SPAM: return "SPAM WARNING"; default: return "CONFIRM_EXIT";
     }
 }
 
@@ -106,6 +106,15 @@ bool App::mayAlert(const Contact& k, Heard h, uint32_t nowMs) const {
 void App::heard(const Observation& o, uint32_t nowMs) {
     const Heard h = store_.ingest(o);
     if (h == Heard::NOTHING) return;
+    if (h == Heard::SPAM_FLOOD) {                       // one warning for the whole storm, then quiet until it dies down
+        const bool live = cfg_.alerts && !(quietUntil_ && nowMs < quietUntil_);
+        // The first few fake tags will each have raised a card before the storm was recognised:
+        // a card showing one of them gives way to the warning.
+        const bool fakeCard = screen_ == Screen::ALERT && opened() && opened()->spam;
+        if (fakeCard) { screen_ = back_; haveOpened_ = false; alertUntil_ = 0; }
+        if (live && (screen_ == Screen::HOME || screen_ == Screen::LOG)) { back_ = screen_; screen_ = Screen::SPAM; sfx(Sfx::DANGER); }
+        return;
+    }
     const Contact* k = store_.find(o.radio, o.mac);
     if (!k) return;
     if (hooks_.flagged) hooks_.flagged(*k, h);
@@ -130,6 +139,7 @@ void App::tick(uint32_t nowMs) {
     }
     if (quietUntil_ && nowMs >= quietUntil_) { quietUntil_ = 0; quietChoice_ = 0; }
     ui.quietLeftMin = quietUntil_ ? (int)((quietUntil_ - nowMs + 59999) / 60000) : 0;
+    ui.spamCount = store_.flooding() ? (int)store_.floodCount() : 0;
     ui.cardPos = ui.cardCount = 0;
     if (screen_ == Screen::ALERT) {
         const auto v = cardRows();
@@ -201,6 +211,10 @@ bool App::press(Key k, uint32_t nowMs) {
         }
         else if (k == Key::S) { setRow_ = 0; screen_ = Screen::SETTINGS; }
         else if (k == Key::BACK || k == Key::QUIT) screen_ = Screen::CONFIRM_EXIT;      // leaving the app asks first
+        return true;
+
+    case Screen::SPAM:                                  // any key puts the warning away
+        screen_ = back_ == Screen::LOG ? Screen::LOG : Screen::HOME;
         return true;
 
     case Screen::CONFIRM_EXIT:
@@ -322,6 +336,7 @@ void App::draw(Canvas& c) {
         case Screen::INFO:  drawInfo(c, ui, opened()); break;
         case Screen::SETTINGS: drawSettings(c, settingsRows(), setRow_); break;
         case Screen::TYPES: drawSettings(c, typeRows(), typeRow_, "TYPES TO FLAG"); break;
+        case Screen::SPAM: drawConfirm(c, "SPAM: " + std::to_string(store_.floodCount()) + " FAKE TAGS", "SOMEONE NEARBY IS FAKING TRACKERS.  ANY KEY"); break;
         case Screen::CONFIRM_EXIT: drawConfirm(c, "EXIT ATOMWATCH?", "OK: EXIT      ANY OTHER KEY: STAY"); break;
     }
 }

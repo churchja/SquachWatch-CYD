@@ -17,6 +17,7 @@ struct UiCtx {
     int      huntDbm = 0;               // smoothed signal of the hunted device
     int      huntTrend = 0;             // +1 getting closer, -1 getting farther, 0 steady
     int      cardPos = 0, cardCount = 0; // "2 of 8" on a card, when there are others to step to
+    int      spamCount = 0;              // fake tags in a spam flood under way, 0 when there is none
     int      quietLeftMin = 0;           // minutes of QUIET FOR remaining, 0 when alerts are live
     std::string notice;                 // a short line shown on the alert card, e.g. "IGNORED"
 };

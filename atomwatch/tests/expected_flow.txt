@@ -67,6 +67,9 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
 press some other key               -> HOME             flagged=8 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=8 row=0
 press OK                           -> (left the app)   flagged=8 row=0
+spam flood: 40 fake tags -> SPAM WARNING, flagged=0, counted=40, warnings=1
+spam flood: two minutes on -> HOME, contacts=0, flooding=0
+spam flood: a single tag afterwards -> CARD, flagged=1
 nothing flagged: OK on home -> LOG ALL DEVICES
 nothing flagged: OK on the row -> CARD
 sounds: click=27 clack=25 tick=2 alert=1 danger=0

@@ -277,6 +277,22 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // A storm of fake tracker tags: one warning, none of them listed, and a real tag afterwards still flagged.
+        ContactStore st; Settings c3; int danger = 0; App::Hooks h3; h3.sound = [&](Sfx s) { danger += s == Sfx::DANGER; };
+        App a3(st, c3, h3);
+        a3.key(Key::OTHER, 1); a3.tick(1);
+        static const uint8_t findMy[] = {0x1E,0xFF,0x4C,0x00,0x12,0x19,0x10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+        auto tag = [&](int n, uint32_t t) { Observation o; o.radio = Radio::BLE; o.tMs = t; o.rssi = -60; o.mac[0] = 0xD0; o.mac[4] = (uint8_t)(n >> 8); o.mac[5] = (uint8_t)n;
+                                            o.payload.assign(findMy, findMy + sizeof findMy); a3.heard(o, t); };
+        for (int i = 0; i < 40; i++) tag(i, 1000 + (uint32_t)i * 200);
+        a3.tick(9000);
+        std::printf("spam flood: 40 fake tags -> %s, flagged=%u, counted=%u, warnings=%d\n", App::name(a3.screen()), st.countFlagged(), st.floodCount(), danger);
+        a3.key(Key::OTHER, 9100); a3.tick(9100);
+        st.prune(120000, 120000); a3.tick(120000);
+        std::printf("spam flood: two minutes on -> %s, contacts=%u, flooding=%d\n", App::name(a3.screen()), (unsigned)st.all().size(), (int)st.flooding());
+        tag(999, 130000); a3.tick(130000);
+        std::printf("spam flood: a single tag afterwards -> %s, flagged=%u\n", App::name(a3.screen()), st.countFlagged());
+    }
     {   // Nothing flagged at all: OK on the home screen must still lead to a card.
         ContactStore quiet; Settings c2; App a2(quiet, c2, App::Hooks{});
         Observation o; o.radio = Radio::WIFI; o.tMs = 1; o.rssi = -50; o.ssid = "HomeNet"; o.mac[5] = 7;

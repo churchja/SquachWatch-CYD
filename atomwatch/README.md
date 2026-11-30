@@ -190,3 +190,18 @@ The percentage in the top bar comes from whatever the kernel lists under
 `/sys/class/power_supply`. A charge level is used as is; a bare voltage is
 turned into an estimate (3.30 V empty, 4.15 V full). `atomwatch battery` says
 which it found. With neither, the top bar shows no figure rather than a guess.
+
+## Spam floods
+
+Some gadgets broadcast hundreds of fake tracker tags, each from a new address
+heard for a moment and never again. Ten new tracker tags inside ten seconds is
+taken as a flood: one **SPAM: N FAKE TAGS** warning with the danger sound, then
+no alerts for the rest of the storm. The fakes stay out of the flagged list and
+the log, and are forgotten a minute after they fall silent. The home screen
+shows the running count while it lasts, and the flood is over when 30 seconds
+pass with no new tags.
+
+Only tracker tags (AirTag, Samsung, Google, Tile) count toward a flood, so a
+shop full of retail beacons never sets it off. A tag swept up in a flood that
+is still being heard half a minute later is treated as real and flagged.
+Watched and ignored tags are left alone.

@@ -56,11 +56,12 @@ struct Contact {
     RemoteId::Info rid;                   // drones only
     bool          ignored = false;        // on the owner's ignore list: counted, never flagged or alerted
     uint32_t      snoozeUntilMs = 0;      // no alerts from this device before this time; not kept between runs
+    bool          spam = false;           // one of a storm of fake tracker tags: kept out of the flagged list
     bool          watched = false;        // on the watch list: alerts again each time it comes back
 };
 
 // What one observation amounted to.
-enum class Heard : uint8_t { NOTHING, NEW_FLAGGED, WATCH_RETURN };
+enum class Heard : uint8_t { NOTHING, NEW_FLAGGED, WATCH_RETURN, SPAM_FLOOD };
 
 // A device the owner has marked, kept between runs.
 struct Mark { Radio radio; uint8_t mac[6]; std::string note; };
@@ -95,10 +96,18 @@ public:
     // Ordinary contacts not heard for `ageMs` are forgotten; flagged ones are kept.
     void prune(uint32_t nowMs, uint32_t ageMs);
     static constexpr size_t MAX_CONTACTS = 600;
+    // A spam flood: this many new tracker tags inside FLOOD_WINDOW_MS. Real tags do not arrive like that.
+    // Only tracker tags count, so a shop full of retail beacons is never mistaken for one.
+    static constexpr unsigned FLOOD_NEW = 10;
+    static constexpr uint32_t FLOOD_WINDOW_MS = 10000, FLOOD_QUIET_MS = 30000, SPAM_FORGET_MS = 60000;
+    bool flooding() const { return flood_; }
+    unsigned floodCount() const { return floodCount_; }       // fake tags counted in the current or last flood
 private:
     std::vector<Contact> contacts_;
     std::vector<Mark> ignored_, watched_;
     uint32_t typesOff_ = 0;
+    std::vector<uint32_t> trackerNew_;                        // when each recent new tracker tag was first heard
+    bool flood_ = false; unsigned floodCount_ = 0; uint32_t floodLastMs_ = 0;
 };
 
 std::string macStr(const uint8_t* mac);

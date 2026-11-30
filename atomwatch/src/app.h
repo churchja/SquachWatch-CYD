@@ -14,7 +14,7 @@
 
 class App {
 public:
-    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, CONFIRM_EXIT };
+    enum class Screen { BOOT, HOME, LOG, ALERT, HUNT, INFO, SETTINGS, TYPES, SPAM, CONFIRM_EXIT };
     // The list screen shows one of five lists; left and right step between them.
     enum class List { FLAGGED, ALL, WIFI, BLUETOOTH, IGNORED };
 

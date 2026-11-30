@@ -210,6 +210,10 @@ Heard ContactStore::ingest(const Observation& o) {
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
         mergeRid(c, o);
+        if (c.spam) {                                  // swept up in a flood, but it has stayed around: a real tag after all
+            if (c.seen >= 6 && o.tMs - c.firstMs > FLOOD_QUIET_MS) { c.spam = false; return c.ignored ? Heard::NOTHING : Heard::NEW_FLAGGED; }
+            return Heard::NOTHING;
+        }
         if (c.ignored) return Heard::NOTHING;
         if (promoted) return Heard::NEW_FLAGGED;
         if (c.watched && gap > WATCH_GAP_MS) return Heard::WATCH_RETURN;
@@ -225,9 +229,25 @@ Heard ContactStore::ingest(const Observation& o) {
     if (contacts_.size() >= MAX_CONTACTS) {          // full: drop the stalest ordinary contact
         auto victim = contacts_.end();
         for (auto it = contacts_.begin(); it != contacts_.end(); ++it)
-            if (it->type == DetectionType::UNKNOWN && !it->watched && (victim == contacts_.end() || it->lastMs < victim->lastMs)) victim = it;
+            if ((it->type == DetectionType::UNKNOWN || it->spam) && !it->watched && (victim == contacts_.end() || it->lastMs < victim->lastMs)) victim = it;
         if (victim == contacts_.end()) return Heard::NOTHING;   // every slot holds a flagged contact; keep them
         contacts_.erase(victim);
+    }
+    const bool tag = (c.type == DetectionType::AIRTAG || c.type == DetectionType::TILE || c.type == DetectionType::SAMSUNG_TAG ||
+                      c.type == DetectionType::GOOGLE_TAG) && !c.ignored && !c.watched;
+    if (tag) {
+        trackerNew_.erase(std::remove_if(trackerNew_.begin(), trackerNew_.end(), [&](uint32_t t) { return o.tMs - t > FLOOD_WINDOW_MS; }), trackerNew_.end());
+        trackerNew_.push_back(o.tMs);
+        if (flood_) { c.spam = true; floodCount_++; floodLastMs_ = o.tMs; contacts_.push_back(c); return Heard::NOTHING; }
+        if (trackerNew_.size() >= FLOOD_NEW) {         // a flood has started: sweep up the tags that set it off
+            flood_ = true; floodCount_ = 1; floodLastMs_ = o.tMs; c.spam = true;
+            for (Contact& k : contacts_) {
+                const bool t2 = k.type == DetectionType::AIRTAG || k.type == DetectionType::TILE || k.type == DetectionType::SAMSUNG_TAG || k.type == DetectionType::GOOGLE_TAG;
+                if (t2 && !k.watched && !k.ignored && !k.spam && o.tMs - k.firstMs <= FLOOD_WINDOW_MS && k.seen <= 3) { k.spam = true; floodCount_++; }
+            }
+            contacts_.push_back(c);
+            return Heard::SPAM_FLOOD;
+        }
     }
     contacts_.push_back(c);
     if (c.ignored) return Heard::NOTHING;
@@ -242,12 +262,14 @@ const Contact* ContactStore::find(Radio r, const uint8_t* mac) const {
 
 void ContactStore::prune(uint32_t nowMs, uint32_t ageMs) {
     contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(), [&](const Contact& c) {
+        if (c.spam) return nowMs - c.lastMs > SPAM_FORGET_MS;          // fake tags are heard once and never again
         return c.type == DetectionType::UNKNOWN && !c.watched && nowMs - c.lastMs > ageMs; }), contacts_.end());
+    if (flood_ && nowMs - floodLastMs_ > FLOOD_QUIET_MS) { flood_ = false; trackerNew_.clear(); }   // it has died down
 }
 
 std::vector<const Contact*> ContactStore::flagged() const {
     std::vector<const Contact*> out;
-    for (const Contact& c : contacts_) if (c.type != DetectionType::UNKNOWN && !c.ignored) out.push_back(&c);
+    for (const Contact& c : contacts_) if (c.type != DetectionType::UNKNOWN && !c.ignored && !c.spam) out.push_back(&c);
     std::stable_sort(out.begin(), out.end(), [](const Contact* a, const Contact* b) { return a->lastMs > b->lastMs; });
     return out;
 }
@@ -262,7 +284,7 @@ unsigned ContactStore::countType(DetectionType t) const {
     unsigned n = 0; for (const Contact& c : contacts_) n += c.type == t; return n;
 }
 unsigned ContactStore::countFlagged() const {
-    unsigned n = 0; for (const Contact& c : contacts_) n += c.type != DetectionType::UNKNOWN && !c.ignored; return n;
+    unsigned n = 0; for (const Contact& c : contacts_) n += c.type != DetectionType::UNKNOWN && !c.ignored && !c.spam; return n;
 }
 
 const char* explainType(DetectionType t) {

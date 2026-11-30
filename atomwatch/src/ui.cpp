@@ -103,7 +103,8 @@ void drawHome(Canvas& c, const UiCtx& u, const ContactStore& s) {
         c.text(x, 120, fmt("LAST: %s %d dBm", shortKind(k->type), (int)k->rssi), SOFT, 1);
     else
         c.text(x, 120, "LAST: NOTHING FLAGGED", SOFT, 1);
-    if (u.quietLeftMin > 0) c.text(x, 134, fmt("ALERTS QUIET FOR %d MORE MIN  (S: SETTINGS)", u.quietLeftMin), AMBER, 1);
+    if (u.spamCount > 0) c.text(x, 134, fmt("SPAM FLOOD: %d FAKE TRACKER TAGS, NOT LISTED", u.spamCount), RED, 1);
+    else if (u.quietLeftMin > 0) c.text(x, 134, fmt("ALERTS QUIET FOR %d MORE MIN  (S: SETTINGS)", u.quietLeftMin), AMBER, 1);
     else c.text(x, 134, u.status, SOFT, 1);
 
     footer(c, s.latestFlagged() ? "OK:LAST CONTACT  D:SCAN  L:LISTS  S:SET  ESC:EXIT" : "OK:ALL DEVICES  D:SCAN  L:LISTS  S:SET  ESC:EXIT");
