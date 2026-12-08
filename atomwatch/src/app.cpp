@@ -106,7 +106,7 @@ static bool isTracker(DetectionType t) {
 static const DetectionType FILTERABLE[] = {
     DetectionType::FLOCK, DetectionType::ALPR, DetectionType::AXON, DetectionType::RAVEN, DetectionType::CAMERA, DetectionType::RING,
     DetectionType::META, DetectionType::DRONE, DetectionType::AIRTAG, DetectionType::SAMSUNG_TAG, DetectionType::GOOGLE_TAG,
-    DetectionType::TILE, DetectionType::SKIMMER, DetectionType::HACKER, DetectionType::EVILTWIN, DetectionType::IBEACON, DetectionType::LISTENER,
+    DetectionType::TILE, DetectionType::SKIMMER, DetectionType::HACKER, DetectionType::EVILTWIN, DetectionType::DEAUTH, DetectionType::IBEACON, DetectionType::LISTENER,
 };
 static const int QUIET_MIN[] = {0, 30, 60, 240};
 

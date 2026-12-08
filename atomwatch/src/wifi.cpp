@@ -70,7 +70,7 @@ void parseIwScan(const std::string& text, uint32_t nowMs, std::vector<Observatio
 // When ATOMWATCH runs from the launcher it is an ordinary user holding only the
 // network capabilities granted by `setcap`. Those do not pass to a child process
 // unless they are made "ambient", so do that before running `iw`.
-static void passNetAdminToChildren() {
+void passNetAdminToChildren() {
     __user_cap_header_struct h = {_LINUX_CAPABILITY_VERSION_3, 0};
     __user_cap_data_struct d[2];
     if (syscall(SYS_capget, &h, d) != 0) return;
@@ -79,7 +79,7 @@ static void passNetAdminToChildren() {
     prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_NET_ADMIN, 0, 0);
 }
 
-static std::string iwPath() {
+std::string iwPath() {
     for (const char* p : {"/usr/sbin/iw", "/sbin/iw", "/usr/bin/iw"}) if (access(p, X_OK) == 0) return p;
     return "";
 }

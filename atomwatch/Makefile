@@ -3,7 +3,7 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter
 INC      := -Isrc -I../include
 UPSTREAM := ../src/signatures.cpp ../src/remote_id.cpp
-OWN      := src/canvas.cpp src/model.cpp src/replay.cpp src/ui.cpp src/device.cpp src/ble.cpp src/wifi.cpp src/lists.cpp src/sound.cpp src/ring.cpp src/app.cpp src/main.cpp
+OWN      := src/canvas.cpp src/model.cpp src/replay.cpp src/ui.cpp src/device.cpp src/ble.cpp src/wifi.cpp src/rawwifi.cpp src/lists.cpp src/sound.cpp src/ring.cpp src/app.cpp src/main.cpp
 OBJ      := $(patsubst %.cpp,build/%.o,$(notdir $(OWN) $(UPSTREAM)))
 vpath %.cpp src ../src
 
@@ -27,6 +27,11 @@ install: atomwatch
 	install -m 0644 launcher/atomwatch_100.png $(APPL)/share/images/atomwatch_100.png
 	install -m 0644 launcher/atomwatch.desktop $(APPL)/applications/atomwatch.desktop
 	setcap cap_net_raw,cap_net_admin+eip $(APPL)/bin/atomwatch
+	@# Keep the system's network manager off a USB capture adapter (see the file for why).
+	@if [ -d /etc/NetworkManager/conf.d ]; then \
+	  install -m 0644 launcher/90-atomwatch.conf /etc/NetworkManager/conf.d/90-atomwatch.conf && \
+	  (systemctl reload NetworkManager 2>/dev/null || true) && \
+	  echo "Told NetworkManager to leave USB Wi-Fi adapters to ATOMWATCH."; fi
 	@# Let the installing user's sessions keep the device awake without being asked for a password.
 	@if [ -d /etc/polkit-1/rules.d ] && [ -n "$${SUDO_USER:-}" ]; then \
 	  sed "s/@USER@/$${SUDO_USER}/" launcher/50-atomwatch.rules > /etc/polkit-1/rules.d/50-atomwatch.rules && \
@@ -34,7 +39,7 @@ install: atomwatch
 	@echo "Installed. ATOMWATCH appears in the launcher within a few seconds."
 
 uninstall:
-	rm -f $(APPL)/bin/atomwatch $(APPL)/share/images/atomwatch_100.png $(APPL)/applications/atomwatch.desktop /etc/polkit-1/rules.d/50-atomwatch.rules
+	rm -f $(APPL)/bin/atomwatch $(APPL)/share/images/atomwatch_100.png $(APPL)/applications/atomwatch.desktop /etc/polkit-1/rules.d/50-atomwatch.rules /etc/NetworkManager/conf.d/90-atomwatch.conf
 
 clean:
 	rm -rf build atomwatch tests/out

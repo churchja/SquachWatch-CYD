@@ -20,7 +20,11 @@ struct Observation {
     uint8_t     channel = 0;              // Wi-Fi only
     std::vector<uint8_t> payload;         // BLE: raw advertisement bytes
     std::string ssid;                     // Wi-Fi only
-    uint8_t     security = 0;             // Wi-Fi only: 0 not known, 1 open, 2 encrypted
+    uint8_t     security = 0;             // Wi-Fi only: 0 not known, 1 open, 2 encrypted (kind not known), 3 WPA, 4 WPA2, 5 WPA3, 6 enterprise
+    // Set by a source that has already worked out what this is from more than the classifier sees:
+    // a deauth flood is a rate, a Pwnagotchi is recognised from its whole beacon.
+    DetectionType hint = DetectionType::UNKNOWN;
+    std::string hintLabel;
     bool        randomAddr = false;       // Bluetooth only: it advertised from a random address, not a public one
     bool        connectable = true;       // Bluetooth only: its advert says it takes connections
 };
@@ -67,7 +71,7 @@ struct Contact {
     DetectionType type = DetectionType::UNKNOWN;
     Confidence    conf = Confidence::LOW_CONF;
     std::string   label;
-    uint8_t       security = 0;           // Wi-Fi: 0 not known, 1 open, 2 encrypted
+    uint8_t       security = 0;           // Wi-Fi: as Observation::security
     bool          randomAddr = false, connectable = true;   // Bluetooth: how to reach it, for RING
     // Bluetooth devices that give no name: a best guess at what one is from the form of its advert,
     // ranked so a later advert only ever raises it. 0 none, 1 Apple, 2 Samsung, 3 AirPods, 4 Android, 5 iPhone.

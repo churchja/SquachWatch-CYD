@@ -1,3 +1,11 @@
+raw beacon: ok=1 signal=-47 channel=6 name=CorpNet security=WPA3
+raw beacon heard again 0.2 s later: passed on 0 time(s)
+raw twin check: 02:11:22:00:00:01 UNKNOWN 
+raw twin check: 02:99:88:00:00:02 EVIL TWIN WEAKER TWIN OF CorpNet
+raw twin check: 02:55:44:00:00:03 EVIL TWIN OPEN TWIN OF CorpNet
+raw deauth: 12 frames from one sender -> 1 report(s), 02:11:22:00:00:01 now DEAUTH: DEAUTH FLOOD
+raw deauth: 30 more in the next 3 s -> 0 more report(s)
+raw junk packet: ok=0
 ring an AirTag: RINGING - LISTEN; handle 17: AF
 ring a DULT tag: RINGING - LISTEN; [handle 34: 02 00] [handle 33: 00 03]
 ring a tag near its owner: IT SAID NO
