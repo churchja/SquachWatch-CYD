@@ -327,6 +327,55 @@ static int runScan(int seconds) {
     return adverts > 0 ? 0 : 3;
 }
 
+// Screens that only exist part-way through using the app (a list tab, a sub-menu, a warning) are
+// drawn by running the app itself against the recording and pressing the keys that lead there, so
+// the picture is what the device would show. False if `name` is not one of these.
+static bool renderViaApp(const std::string& name, const std::string& replayPath, Canvas& c) {
+    static const char* const NAMES[] = {"list-all", "list-wifi", "list-bt", "list-beacons", "list-ignored", "types", "myalerts", "pattern",
+                                        "spam", "follow", "poweroff", "home-raw"};
+    bool known = false; for (const char* n : NAMES) known |= name == n;
+    if (!known) return false;
+    std::vector<Observation> obs; std::string err;
+    if (!replayPath.empty()) loadReplay(replayPath, obs, err);
+    ContactStore store; Settings cfg; App::Hooks hooks; hooks.powerOff = [] { return true; };
+    App app(store, cfg, hooks);
+    uint32_t t = 0;
+    for (const Observation& o : obs) { if (o.tMs > t) t = o.tMs; }
+    auto key = [&](Key k, char ch = 0) { t += 200; app.key(k, t, ch); app.tick(t); };
+    auto keys = [&](std::initializer_list<Key> ks) { for (Key k : ks) key(k); };
+    if (name == "follow") {                                 // a hunted phone goes quiet and another like it appears
+        auto phone = [&](int n, int rssi) { Observation o; o.radio = Radio::BLE; o.tMs = t; o.rssi = (int8_t)rssi; o.mac[4] = 0xCD; o.mac[5] = (uint8_t)n;
+            o.payload = {0x02,0x01,0x1A, 0x0A,0xFF,0x4C,0x00,0x10,0x05,0x01,0x18,0xAA,0xBB,0xCC}; app.heard(o, t); app.tick(t); };
+        key(Key::OTHER); phone(1, -60); keys({Key::OK, Key::OK, Key::H});
+        t += 15000; phone(2, -62); t += 10000; app.tick(t);
+        app.draw(c); return true;
+    }
+    for (const Observation& o : obs) app.heard(o, o.tMs);
+    app.tick(t);
+    keys({Key::OTHER, Key::BACK});                          // past the boot screen, and close the card that was waiting
+    if (name == "home-raw") { app.ui.status = "BT ON  WI-FI ON  RAW ON CH 6"; }
+    else if (name == "list-all") keys({Key::L, Key::RIGHT});
+    else if (name == "list-wifi") keys({Key::D});
+    else if (name == "list-bt") keys({Key::D, Key::RIGHT, Key::DOWN, Key::DOWN});          // two rows down: the order is held
+    else if (name == "list-beacons") keys({Key::B});
+    else if (name == "list-ignored") keys({Key::L, Key::DOWN, Key::DOWN, Key::DOWN, Key::OK, Key::I, Key::LEFT});
+    else if (name == "types") keys({Key::S, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::OK});
+    else if (name == "myalerts" || name == "pattern") {
+        store.setPatterns({"VEH*", "*CAM*"});
+        keys({Key::S, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::OK});
+        if (name == "pattern") { keys({Key::DOWN, Key::DOWN, Key::OK}); for (char ch : std::string("FLOCK")) key(Key::OTHER, ch); key(Key::OTHER, '*'); }
+    }
+    else if (name == "spam") {                              // forty fake tags in eight seconds
+        static const uint8_t findMy[] = {0x1E,0xFF,0x4C,0x00,0x12,0x19,0x10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+        for (int i = 0; i < 40; i++) { t += 200; Observation o; o.radio = Radio::BLE; o.tMs = t; o.rssi = -60; o.mac[0] = 0xD0; o.mac[5] = (uint8_t)i;
+                                       o.payload.assign(findMy, findMy + sizeof findMy); app.heard(o, t); }
+        app.tick(t);
+    }
+    else if (name == "poweroff") keys({Key::BACK, Key::P});
+    app.draw(c);
+    return true;
+}
+
 // Drive the screen flow from a script and print where each step lands. No radios, display or clock.
 static int flowTest(const std::vector<Observation>& obs) {
     ContactStore store; Settings cfg; int saves = 0;
@@ -804,6 +853,14 @@ int main(int argc, char** argv) {
     }
     if (cmd == "render") {
         if (out.empty()) return usage();
+        {   // a screen reached by using the app: drawn by the app
+            Canvas via;
+            if (renderViaApp(screen, replay, via)) {
+                if (!via.writePng(out)) { std::fprintf(stderr, "atomwatch: cannot write %s\n", out.c_str()); return 1; }
+                std::printf("%s %dx%d %08x\n", screen.c_str(), Canvas::W, Canvas::H, via.hash());
+                return 0;
+            }
+        }
         {   // the hue the app itself would give this screen
             const bool card = screen == "alert" || screen == "beacon" || screen == "info" || screen == "beaconinfo";
             const App::Screen as = screen == "boot" ? App::Screen::BOOT : screen == "home" ? App::Screen::HOME : screen == "log" ? App::Screen::LOG

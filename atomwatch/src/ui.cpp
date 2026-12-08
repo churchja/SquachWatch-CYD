@@ -136,7 +136,7 @@ void drawLog(Canvas& c, const UiCtx& u, const std::vector<const Contact*>& f, co
         Rgb fg = GREEN, kindCol = sv == Severity::ATTACK ? RED : sv == Severity::FLAGGED ? AMBER : SOFT;
         if (sel) { c.fillRect(0, y - 1, Canvas::W, rowH - 1, GREEN); fg = BG; kindCol = BG; }
         c.text(6, y, clockAt(u, k.lastMs), fg, 2);
-        c.text(78, y, clip(kindOf(k), 9), kindCol, 2);
+        c.text(78, y, k.type != DetectionType::UNKNOWN ? clip(kindOf(k), 9) : k.radio == Radio::BLE ? "BT" : "WI-FI", kindCol, 2);
         if (k.watched) c.text(186, y + 4, "W", fg, 1);
         c.text(193, y + 4, clip(upper(titleOf(k)), 13), fg, 1);
         c.textRight(Canvas::W - 6, y, fmt("%d", (int)k.rssi), fg, 2);
@@ -228,7 +228,7 @@ static std::vector<std::string> wrap(const std::string& text, size_t width) {
 void drawHunt(Canvas& c, const UiCtx& u, const Contact* k) {
     c.clear(BG);
     if (!k) { header(c, "HUNT", ""); c.textCenter(Canvas::W / 2, 76, "DEVICE LOST", AMBER, 2); footer(c, "ESC:STOP"); c.scanlines(); return; }
-    header(c, fmt("HUNT %s", kindOf(*k)), clip(upper(titleOf(*k)), 13));
+    header(c, fmt("HUNT %s", k->type != DetectionType::UNKNOWN ? kindOf(*k) : k->radio == Radio::BLE ? "BT" : "WI-FI"), clip(upper(titleOf(*k)), 13));
     const uint32_t age = u.nowMs - k->lastMs;
     const bool stale = age > 8000;                     // nothing heard for a while: the reading is old
     const Rgb fg = stale ? DIM : GREEN;
@@ -311,7 +311,8 @@ void drawTextEntry(Canvas& c, const std::string& title, const std::string& about
 
 // `hint` is one short line under the question, or several choices separated by line breaks,
 // which are drawn large, one to a line.
-void drawConfirm(Canvas& c, const std::string& question, const std::string& hint) {
+void drawConfirm(Canvas& c, const std::string& question, const std::string& hint, bool danger) {
+    const Rgb BG = danger ? REDBG : Pal::BG, GREEN = danger ? RED : Pal::GREEN, SOFT = danger ? RED : Pal::SOFT;
     c.clear(BG);
     std::vector<std::string> lines;
     for (size_t at = 0; at <= hint.size(); ) {
