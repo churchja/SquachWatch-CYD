@@ -13,6 +13,11 @@
 #include <vector>
 #include "model.h"
 
+// Where the `iw` tool is, or "" if it is not installed.
+std::string iwPath();
+// Let child processes started from the calling thread keep this program's network permission.
+void passNetAdminToChildren();
+
 // Turn the text printed by `iw dev IFACE scan -u` into observations.
 void parseIwScan(const std::string& text, uint32_t nowMs, std::vector<Observation>& out);
 

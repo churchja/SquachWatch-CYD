@@ -30,7 +30,8 @@ checks, the contact store, the screens, raw-HCI Bluetooth scanning, Wi-Fi from
 | Drone Remote ID | Decoded over Bluetooth; over Wi-Fi only what an ordinary scan carries |
 | Retail iBeacons | UUID, site and unit decoded, a rough distance, owner names you type in |
 | Your own Wi-Fi name patterns | Up to eight, with `*` and `?` |
-| Evil twin | An open network using an encrypted one's name |
+| Evil twin | An open network using an encrypted one's name; with a capture adapter, a weaker-encrypted copy too |
+| Deauth floods, Pwnagotchi | With a capture adapter only |
 | Floods of fake tracker tags | One warning, then quiet |
 
 | You can | |
@@ -41,9 +42,10 @@ checks, the contact store, the screens, raw-HCI Bluetooth scanning, Wi-Fi from
 | Browse | Six lists: flagged, all, Wi-Fi, Bluetooth, beacons, ignored |
 | Tune the alerts | Quiet time, a confidence filter, per-type switches |
 
-**Not here.** Deauth floods, Pwnagotchi and copied-encryption evil twins need
-raw Wi-Fi capture, which the built-in radio cannot do; that waits on a
-monitor-mode USB adapter. Left out on purpose: the mascot, pets, desk clock and
+**Raw Wi-Fi capture** needs a USB adapter with monitor mode, since the built-in
+radio has none. With one plugged in ATOMWATCH also catches deauth floods,
+Pwnagotchis and evil twins that copy a network's name with weaker encryption.
+Without one it runs as before. Left out on purpose: the mascot, pets, desk clock and
 alert skins, and features tied to ESP32 boards or missing hardware (OTA
 updates, the squad mesh, LoRa, human sensing, GPS wardriving).
 
@@ -389,3 +391,35 @@ Font License 1.1 (`fonts/OFL.txt`). It is drawn ahead of time at the four sizes
 the screens use by `fonts/make_font.py`, which writes `src/font_data.h`; the
 device needs neither the font file nor Python. The scanline effect is off
 because it cut through the letters on a panel this small.
+
+## Raw Wi-Fi capture
+
+Plug in a USB Wi-Fi adapter that supports monitor mode and ATOMWATCH uses it by
+itself; the home screen's status line then ends `RAW ON CH n`. It was built
+against a Panda PAU0A (MediaTek MT7610U, in-kernel driver `mt76x0u`). The
+adapter only ever listens.
+
+| It adds | How |
+|---|---|
+| DEAUTH | Upstream's thresholds: inside three seconds, 12 deauthentication or disassociation frames from one sender, or 6 to the broadcast address, or 24 broadcast ones from any mix of senders. One report per sender a minute. The card is for the network being knocked off, since the frames carry its address |
+| Pwnagotchi | Upstream's check on the unit's own beacon. Shown as ATTACK with the unit's name |
+| Evil twin, weaker copy | Two networks with one name, from different makers, that disagree about encryption (say WPA3 and WPA2). The weaker is flagged, at MAYBE confidence |
+| Remote ID in beacons | Every message as it is sent, where a scan sees only the latest |
+| How each network is encrypted | OPEN, WEP, WPA, WPA2, WPA3 or ENTERPRISE, read from the beacon |
+
+It hops channels four times a second: 1, 6 and 11 most often, then the rest of
+2.4 GHz and the 5 GHz channels that need no radar check. A channel the adapter
+or the country setting refuses is dropped from the round.
+
+`sudo make install` adds `/etc/NetworkManager/conf.d/90-atomwatch.conf`, which
+tells the system's network manager to leave every Wi-Fi adapter except the
+built-in one alone. Without it the system scans and tries to connect through
+the capture adapter, and on the CardputerZero that made it drop off the USB bus.
+If the adapter does drop, ATOMWATCH looks for it again every five seconds and
+the status line shows `RAW LOST` meanwhile.
+
+`atomwatch scan --seconds 20` reports how many frames the adapter captured and
+whether it was still connected at the end.
+
+Not handled: Remote ID sent as Wi-Fi NAN action frames, which upstream's decoder
+does not read either.

@@ -80,6 +80,7 @@ press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press some other key               -> HOME             flagged=11 row=0
 press ESC (home)                   -> CONFIRM_EXIT     flagged=11 row=0
 press OK                           -> (left the app)   flagged=11 row=0
+deauth flood: -> CARD, danger sounds=1, contact DEAUTH 'DEAUTH FLOOD' name 'CafeNet'
 power off: refused by the system -> CONFIRM_EXIT
 power off: accepted -> POWER OFF, asked 2 times, still running=1
 held list: row 2 after two stronger devices appear -> CARD, held=1

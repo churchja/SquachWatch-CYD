@@ -134,6 +134,7 @@ static Verdict classifyWifi(const Observation& o) {
 }
 
 Verdict classify(const Observation& o) {
+    if (o.hint != DetectionType::UNKNOWN) return hit(o.hint, Confidence::HIGH_CONF, o.hintLabel.c_str());
     return o.radio == Radio::BLE ? classifyBle(o) : classifyWifi(o);
 }
 
@@ -286,8 +287,16 @@ Heard ContactStore::ingest(const Observation& o) {
         // An open network using the name of an encrypted one nearby: the classic rogue access point.
         if (o.security == 1)
             for (const Contact& c : contacts_)
-                if (c.radio == Radio::WIFI && c.security == 2 && c.name == o.ssid && std::memcmp(c.mac, o.mac, 6) != 0 &&
+                if (c.radio == Radio::WIFI && c.security >= 2 && c.name == o.ssid && std::memcmp(c.mac, o.mac, 6) != 0 &&
                     o.tMs - c.lastMs <= TWIN_WINDOW_MS) { v.type = DetectionType::EVILTWIN; v.conf = Confidence::MED_CONF; v.label = "OPEN TWIN OF " + o.ssid; break; }
+        // Raw capture only: two networks with one name from different makers that disagree about how they
+        // are encrypted. The weaker one may be a copy set up to be easier to join. A maybe, not a sure thing.
+        if (v.type == DetectionType::UNKNOWN && o.security >= 3)
+            for (const Contact& c : contacts_)
+                if (c.radio == Radio::WIFI && c.security >= 3 && c.security > o.security && c.security != 6 && c.name == o.ssid &&
+                    std::memcmp(c.mac, o.mac, 3) != 0 && o.tMs - c.lastMs <= TWIN_WINDOW_MS) {
+                    v.type = DetectionType::EVILTWIN; v.conf = Confidence::LOW_CONF; v.label = "WEAKER TWIN OF " + o.ssid; break;
+                }
         // One of the owner's own patterns.
         if (v.type == DetectionType::UNKNOWN)
             if (const std::string* p = matchPattern(o.ssid)) { v.type = DetectionType::MINE; v.conf = Confidence::HIGH_CONF; v.label = "MATCHES " + *p; }
@@ -300,10 +309,14 @@ Heard ContactStore::ingest(const Observation& o) {
         c.rssi = o.rssi; c.lastMs = o.tMs; c.seen++;
         if (!heardName.empty()) c.name = heardName;
         if (o.radio == Radio::BLE) { const uint8_t g = guessKind(o.payload); if (g > c.looksLike) c.looksLike = g; }
-        if (o.security) c.security = o.security;
+        if (o.security > 2 || (o.security && c.security <= 2)) c.security = o.security;   // a raw capture knows the kind; a scan only knows "encrypted"
         c.randomAddr = o.randomAddr; c.connectable = o.connectable;
         bool promoted = false;
         if (c.type == DetectionType::UNKNOWN && v.type != DetectionType::UNKNOWN) {
+            c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
+        } else if (o.hint != DetectionType::UNKNOWN && v.type == o.hint && c.type != v.type &&
+                   severityOf(v.type) == Severity::ATTACK && severityOf(c.type) != Severity::ATTACK) {
+            // An attack seen in the act outranks what the device was already listed as.
             c.type = v.type; c.conf = v.conf; c.label = v.label; promoted = true;
         }
         mergeRid(c, o); mergeBeacon(c, o); nameBeacon(c);

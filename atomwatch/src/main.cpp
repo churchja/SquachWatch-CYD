@@ -21,6 +21,7 @@
 #include "device.h"
 #include "lists.h"
 #include "model.h"
+#include "rawwifi.h"
 #include "replay.h"
 #include "ring.h"
 #include <sys/socket.h>
@@ -136,7 +137,7 @@ static int batteryPercent(std::string* why = nullptr) {
 // climb as you watch. With live = true they come from the Bluetooth scanner.
 static int runDevice(const std::vector<Observation>& obs, bool live, const std::string& fbPath, const std::string& geometry,
                      const std::string& keyPath, int maxFrames) {
-    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; Sound sound; Ring::Ringer ringer; std::string err;
+    Framebuffer fb; Keyboard kb; BleScanner ble; WifiScanner wifi; RawWifi::Capture raw; Sound sound; Ring::Ringer ringer; std::string err;
     // Only one copy may drive the screen. Two at once (one from the launcher, one from a terminal)
     // take turns painting over each other and the display flickers between their screens. The lock
     // is a named socket that exists for as long as this process does, whoever started it.
@@ -167,10 +168,17 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
             if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
             std::fprintf(stderr, "atomwatch: Bluetooth scanning on hci0 (passive)\n");
         }
-        const bool wf = wifi.open("", 15, err);
+        // A USB adapter with monitor mode, if one is plugged in, is kept for raw capture; ordinary
+        // scans go through the other radio, so the two never fight over one interface.
+        const bool rw = raw.open("", err);
+        if (rw) std::fprintf(stderr, "atomwatch: raw Wi-Fi capture on %s (monitor mode, listening only)\n", raw.iface().c_str());
+        else std::fprintf(stderr, "atomwatch: no raw Wi-Fi capture (%s)\n", err.c_str());
+        std::string scanOn;
+        for (const std::string& w : RawWifi::wirelessInterfaces()) if (!rw || w != raw.iface()) { scanOn = w; break; }
+        const bool wf = !scanOn.empty() && wifi.open(scanOn, 15, err);
         if (wf) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s every 15 s\n", wifi.iface().c_str());
-        else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", err.c_str());
-        radios = std::string("BLUETOOTH ") + (bt ? "ON" : "OFF") + "   WI-FI " + (wf ? "ON" : "OFF");
+        else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", scanOn.empty() ? "no other wireless interface" : err.c_str());
+        radios = std::string("BT ") + (bt ? "ON" : "OFF") + "  WI-FI " + (wf ? "ON" : "OFF");
     }
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
     KeepAwake awake;
@@ -251,12 +259,13 @@ static int runDevice(const std::vector<Observation>& obs, bool live, const std::
     for (int frame = 0; !stopping && (maxFrames <= 0 || frame < maxFrames); frame++) {
         const uint32_t now = live ? monoMs() - t0 : (uint32_t)frame * frameMs;
         heard.clear();
-        if (live) { ble.drain(now, heard); wifi.drain(now, heard); }
+        if (live) { ble.drain(now, heard); wifi.drain(now, heard); raw.drain(now, heard); }
         else while (next < obs.size() && obs[next].tMs <= now) heard.push_back(obs[next++]);
         for (const Observation& o : heard) app.heard(o, now);
         if (frame % 25 == 0) {
             if (live) store.prune(now, 120000);                                 // forget ordinary devices after 2 minutes
             const int b = batteryPercent(); if (b >= 0) app.ui.battery = b;
+            if (live) app.ui.status = radios + (raw.running() ? "  RAW ON CH " + std::to_string(raw.channel()) : raw.iface().empty() ? "" : "  RAW LOST");
         }
         if (const Ring::Result rr = ringer.poll(); rr != Ring::Result::NONE) {
             ble.resume();
@@ -292,19 +301,26 @@ static int runScan(int seconds) {
     if (ble.switchedOn()) std::fprintf(stderr, "atomwatch: Bluetooth was switched off; switched it on\n");
     std::signal(SIGINT, onSignal); std::signal(SIGTERM, onSignal);
     ContactStore store; std::vector<Observation> heard; unsigned long adverts = 0;
-    WifiScanner wifi;
-    if (wifi.open("", 10, err)) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s\n", wifi.iface().c_str());
-    else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", err.c_str());
+    WifiScanner wifi; RawWifi::Capture raw;
+    const bool rw = raw.open("", err);
+    if (rw) std::fprintf(stderr, "atomwatch: raw Wi-Fi capture on %s\n", raw.iface().c_str());
+    else std::fprintf(stderr, "atomwatch: no raw Wi-Fi capture (%s)\n", err.c_str());
+    std::string scanOn;
+    for (const std::string& w : RawWifi::wirelessInterfaces()) if (!rw || w != raw.iface()) { scanOn = w; break; }
+    if (!scanOn.empty() && wifi.open(scanOn, 10, err)) std::fprintf(stderr, "atomwatch: Wi-Fi scanning on %s\n", wifi.iface().c_str());
+    else std::fprintf(stderr, "atomwatch: no Wi-Fi scanning (%s)\n", scanOn.empty() ? "no other wireless interface" : err.c_str());
     const uint32_t t0 = monoMs();
     while (!stopping && monoMs() - t0 < (uint32_t)seconds * 1000u) {
         heard.clear(); ble.drain(monoMs() - t0, heard);
         adverts += heard.size();
-        wifi.drain(monoMs() - t0, heard);
+        wifi.drain(monoMs() - t0, heard); raw.drain(monoMs() - t0, heard);
         for (const Observation& o : heard)
             if (store.ingest(o) != Heard::NOTHING) if (const Contact* k = store.find(o.radio, o.mac)) { std::printf("FLAGGED "); printContact(*k); std::fflush(stdout); }
         usleep(100000);
     }
     wifi.close();
+    if (rw) std::printf("Raw Wi-Fi: %u management frames on %s, adapter %s at the end\n", raw.frames(), raw.iface().c_str(), raw.running() ? "still connected" : "LOST");
+    raw.close();
     std::printf("Bluetooth: %lu advertisements from %u devices. Wi-Fi: %u access points from %u scan(s), %u failed. %d s, %u flagged\n",
                 adverts, store.countRadio(Radio::BLE), store.countRadio(Radio::WIFI), wifi.scans(), wifi.failures(), seconds, store.countFlagged());
     for (const Contact* k : store.flagged()) printContact(*k);
@@ -400,6 +416,18 @@ static int flowTest(const std::vector<Observation>& obs) {
     press("some other key", Key::OTHER);                         // stays
     press("ESC (home)", Key::BACK);
     press("OK", Key::OK);                                        // leaves
+    {   // A deauth flood reported by raw capture: the danger sound and a red card, even for a network already listed.
+        ContactStore st; Settings c9; int danger = 0; App::Hooks h9; h9.sound = [&](Sfx s) { danger += s == Sfx::DANGER; };
+        App a9(st, c9, h9);
+        a9.key(Key::OTHER, 1); a9.tick(1);
+        Observation o; o.radio = Radio::WIFI; o.tMs = 100; o.rssi = -50; o.mac[5] = 4; o.ssid = "CafeNet"; o.security = 4;
+        a9.heard(o, 100); a9.tick(100);
+        o.tMs = 5000; o.hint = DetectionType::DEAUTH; o.hintLabel = "DEAUTH FLOOD";
+        a9.heard(o, 5000); a9.tick(5000);
+        const Contact* k = st.find(Radio::WIFI, o.mac);
+        std::printf("deauth flood: -> %s, danger sounds=%d, contact %s '%s' name '%s'\n", App::name(a9.screen()), danger,
+                    k ? detectionTypeName(k->type) : "?", k ? k->label.c_str() : "", k ? k->name.c_str() : "");
+    }
     {   // The exit question can shut the device down.
         ContactStore st; Settings c8; int asked = 0; bool works = false; App::Hooks h8; h8.powerOff = [&] { asked++; return works; };
         App a8(st, c8, h8);
@@ -573,6 +601,49 @@ static int selfTest() {
         0x03, 0x00, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11, 0x05, 0x04, 0x09, 'P', 'A', 'D', 0xB0};
     std::vector<Observation> out;
     const bool ok = parseHciAdvertising(pkt, sizeof pkt, 0, out);
+    {   // Raw Wi-Fi: captured packets built by hand, through the same code the adapter feeds.
+        auto packet = [](uint8_t subtype, const uint8_t* to, const uint8_t* from, const std::vector<uint8_t>& body, int8_t rssi, uint16_t freq) {
+            // radiotap: flags, channel, signal present; then the 24-byte 802.11 header
+            std::vector<uint8_t> p = {0, 0, 14, 0, 0x2A, 0, 0, 0, 0x00, 0, (uint8_t)freq, (uint8_t)(freq >> 8), 0xA0, 0x00};
+            p.push_back((uint8_t)rssi); p[2] = (uint8_t)p.size();
+            p.push_back((uint8_t)(subtype << 4)); p.push_back(0); p.push_back(0); p.push_back(0);
+            p.insert(p.end(), to, to + 6); p.insert(p.end(), from, from + 6); p.insert(p.end(), from, from + 6);
+            p.push_back(0); p.push_back(0);
+            p.insert(p.end(), body.begin(), body.end());
+            return p;
+        };
+        auto beacon = [](const char* ssid, bool privacy, std::initializer_list<uint8_t> extra) {
+            std::vector<uint8_t> b(12, 0); b[10] = privacy ? 0x11 : 0x01;
+            b.push_back(0); b.push_back((uint8_t)std::strlen(ssid)); b.insert(b.end(), ssid, ssid + std::strlen(ssid));
+            b.push_back(3); b.push_back(1); b.push_back(6);
+            b.insert(b.end(), extra);
+            return b;
+        };
+        const uint8_t ALL[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF}, AP1[6] = {0x02,0x11,0x22,0x00,0x00,0x01}, AP2[6] = {0x02,0x99,0x88,0x00,0x00,0x02}, AP3[6] = {0x02,0x55,0x44,0x00,0x00,0x03};
+        const std::initializer_list<uint8_t> WPA2 = {48,20, 1,0, 0x00,0x0F,0xAC,4, 1,0, 0x00,0x0F,0xAC,4, 1,0, 0x00,0x0F,0xAC,2, 0,0};
+        const std::initializer_list<uint8_t> WPA3 = {48,20, 1,0, 0x00,0x0F,0xAC,4, 1,0, 0x00,0x0F,0xAC,4, 1,0, 0x00,0x0F,0xAC,8, 0,0};
+        RawWifi::DeauthWatch watch; std::map<uint64_t, uint32_t> sent; std::vector<Observation> got; ContactStore st;
+        auto feed = [&](const std::vector<uint8_t>& p, uint32_t t) { got.clear(); RawWifi::observe(p.data(), p.size(), t, watch, sent, got); for (const Observation& o : got) st.ingest(o); return got.size(); };
+        RawWifi::Frame f; { const auto p = packet(8, ALL, AP1, beacon("CorpNet", true, WPA3), -47, 2437); RawWifi::parseCaptured(p.data(), p.size(), f); }
+        RawWifi::Network n; RawWifi::parseBeacon(f, n);
+        std::printf("raw beacon: ok=%d signal=%d channel=%u name=%s security=%s\n", (int)f.ok, (int)f.rssi, (unsigned)n.channel, n.ssid.c_str(), RawWifi::securityName(n.security));
+        feed(packet(8, ALL, AP1, beacon("CorpNet", true, WPA3), -47, 2437), 1000);
+        const size_t again = feed(packet(8, ALL, AP1, beacon("CorpNet", true, WPA3), -47, 2437), 1200);
+        std::printf("raw beacon heard again 0.2 s later: passed on %u time(s)\n", (unsigned)again);
+        feed(packet(8, ALL, AP2, beacon("CorpNet", true, WPA2), -40, 2437), 3000);        // same name, another maker, weaker encryption
+        feed(packet(8, ALL, AP3, beacon("CorpNet", false, {}), -38, 2437), 3500);         // same name, open
+        for (const Contact& k : st.all()) std::printf("raw twin check: %s %s %s\n", macStr(k.mac).c_str(), detectionTypeName(k.type), k.label.c_str());
+        size_t flagged = 0; uint32_t t = 10000;
+        for (int i = 0; i < 12; i++, t += 100) flagged += feed(packet(12, AP3, AP1, {7, 0}, -50, 2437), t);     // 12 deauths in 1.2 s
+        std::printf("raw deauth: 12 frames from one sender -> %u report(s)", (unsigned)flagged);
+        if (const Contact* k = st.find(Radio::WIFI, AP1)) std::printf(", %s now %s: %s", macStr(k->mac).c_str(), detectionTypeName(k->type), k->label.c_str());
+        std::printf("\n");
+        flagged = 0; for (int i = 0; i < 30; i++, t += 100) flagged += feed(packet(12, AP3, AP1, {7, 0}, -50, 2437), t);
+        std::printf("raw deauth: 30 more in the next 3 s -> %u more report(s)\n", (unsigned)flagged);
+        std::vector<uint8_t> junk = {0, 0, 200, 0, 1, 2, 3};
+        RawWifi::parseCaptured(junk.data(), junk.size(), f);
+        std::printf("raw junk packet: ok=%d\n", (int)f.ok);
+    }
     {   // RING, against stand-in tags.
         std::vector<std::string> w;
         const Ring::Result a = ringAgainst({{0x10, 0x08, "7DFC9001-7D1C-4951-86AA-8D9728F8D66C"}}, true, &w);
