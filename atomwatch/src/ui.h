@@ -42,4 +42,5 @@ void drawTextEntry(Canvas& c, const std::string& title, const std::string& about
                    const std::string& help1 = "LETTERS, NUMBERS, SPACE, DASH. UP TO 12 CHARACTERS.",
                    const std::string& help2 = "LEAVE IT EMPTY TO REMOVE THE NAME.");
 // A yes/no question over the whole screen.
-void drawConfirm(Canvas& c, const std::string& question, const std::string& hint);
+// `danger`: drawn in red, for a warning.
+void drawConfirm(Canvas& c, const std::string& question, const std::string& hint, bool danger = false);

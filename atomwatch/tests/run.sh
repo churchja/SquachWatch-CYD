@@ -10,7 +10,8 @@ $bin classify --replay $fx > tests/out/classify.txt
 if diff -u tests/expected_classify.txt tests/out/classify.txt; then echo "PASS classify"; else echo "FAIL classify"; fail=1; fi
 
 : > tests/out/render.txt
-for s in boot home log alert hunt info device beacon beaconinfo name settings confirm; do
+for s in boot home log alert hunt info device beacon beaconinfo name settings confirm \
+         home-raw list-all list-wifi list-bt list-beacons list-ignored types myalerts pattern spam follow poweroff; do
     $bin render $s --replay $fx --out tests/out/$s.png --select 1 >> tests/out/render.txt
     # PNG signature, then IHDR width 320 and height 170 (big-endian, bytes 16-23)
     sig=$(od -An -tx1 -N8 tests/out/$s.png | tr -d ' \n')

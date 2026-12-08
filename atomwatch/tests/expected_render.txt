@@ -10,3 +10,15 @@ beaconinfo 320x170 9e885de4
 name 320x170 72ce809e
 settings 320x170 c14ca024
 confirm 320x170 c040a4be
+home-raw 320x170 f47bb96e
+list-all 320x170 6effeb8f
+list-wifi 320x170 f0f4c12b
+list-bt 320x170 d387f56e
+list-beacons 320x170 11a33edc
+list-ignored 320x170 4bef66b9
+types 320x170 4a547745
+myalerts 320x170 82113886
+pattern 320x170 829910b1
+spam 320x170 f30220ca
+follow 320x170 43a3cdd9
+poweroff 320x170 34c10be8
