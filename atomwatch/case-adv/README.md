@@ -24,9 +24,17 @@ under "If something is off".
 | Material | PETG for every part. PLA works for a test fit |
 | Layer height | 0.2 mm, 0.4 mm nozzle |
 | Walls | 3 |
-| Infill | 15 to 20 percent |
+| Infill | 15 percent gyroid. Print the leg solid (100 percent) |
 | Supports | None |
 | Plate | Textured PEI. The faces on the plate are the ones you see when the case is closed |
+
+Infill matters little here because the parts are thin: with 3 walls and the
+usual 5 top and 3 bottom layers, sparse infill is only 5 to 10 percent of the
+plastic. Sliced in PETG, the whole case weighs 43.6 g with grid, gyroid or
+cubic at 15 percent, and 56.9 g fully solid. Gyroid is the pick because its
+lines never cross within a layer, which PETG prints more cleanly. The leg is
+the one part worth printing solid: it is the strut that carries the load, and
+solid adds 1.9 g.
 
 Do not rotate the parts. The cover's two halves print outer face down, the
 leg prints underside down, and the tray prints upright.
