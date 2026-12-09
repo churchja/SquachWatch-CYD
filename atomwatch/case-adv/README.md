@@ -46,9 +46,10 @@ solid adds 1.9 g.
 Do not rotate the parts. The cover's two halves print outer face down, the
 leg prints underside down, and the tray prints upright.
 
-The 3MF puts the tray on filament 3, the cover on filament 1 and the leg on
-filament 2. Each part is one colour, so change them in the slicer as you like,
-or print everything in one.
+Every part is on filament slot 1, so the plate prints in one material and one
+colour from whatever spool is in that slot. Each part is a single colour, so
+to mix colours select a part in the Objects list and give it another slot.
+Keep every slot the same material.
 
 ## Hinge pins
 
