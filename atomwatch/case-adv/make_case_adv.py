@@ -358,7 +358,7 @@ def print_files(parts):
     os.makedirs(os.path.join(HERE, "stl"), exist_ok=True)
     for name in flat:
         on_bed([flat[name]])[0].export(os.path.join(HERE, "stl", "adv_folio_%s.stl" % name))
-    slots = {"tray": 3, "lid": 1, "front": 1, "leg": 2}                 # black tray, blue cover, yellow leg
+    slots = {"tray": 1, "lid": 1, "front": 1, "leg": 1}                 # one filament; recolour a part in the slicer
     write_bambu_3mf(os.path.join(HERE, "cardputer_adv_folio.3mf"), "Cardputer ADV folio case",
                     [(name, m, slots[name]) for name, m in zip(("tray", "lid", "front", "leg"), placed)],
                     "Folio case with a built-in stand for the M5Stack Cardputer ADV. Four parts, no supports. "
