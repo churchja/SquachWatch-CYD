@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""A desk case with a fold-out stand for the M5Stack Cardputer ADV.
+"""A folio case with a built-in stand for the M5Stack Cardputer ADV.
 
-An open tray: the walls stop just below the keyboard deck, so nothing stands
-above the keys. A leg folds flat into the floor and swings out to a hard stop,
-propping the device up for viewing and typing.
+Four printed parts and three hinge pins cut from 1.75 mm filament:
+
+  tray    open tray; every wall stops below the keyboard deck
+  leg     lies flush in a window in the floor, hinged under the rear wall
+  front   the front panel of the cover, hinged along the tray's front bottom edge
+  lid     the top of the cover, hinged to the front panel
+
+Closed, the cover wraps up the front and over the keyboard and screen. To stand
+the case up, the cover swings round the front and lies flat underneath, and the
+leg drops into one of three grooves in the lid. Tray, leg and cover then form a
+closed triangle, so the stand holds itself on any surface.
 
 Coordinates are the device's own, in millimetres: x 0..84 left to right,
 y 0..54 front to rear, z 0 at its underside. The openings are placed from
@@ -23,7 +31,7 @@ from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "case"))
-from make_case import box, cut, cyl_x, cyl_z, extrude, hull, prism_x, rrect, union   # noqa: E402
+from make_case import box, cut, cyl_x, extrude, hull, prism_x, rrect, union   # noqa: E402
 
 # ---- device and fit ---------------------------------------------------------
 W, D = 84.0, 54.0
@@ -34,37 +42,94 @@ WALL = 2.2
 FLOOR = 4.0          # thick enough to hold the folded leg and its hinge flush
 WALL_TOP = DECK - 0.6    # every wall stops below the deck: nothing stands above the keys
 SILL = 8.3           # the rear wall is only this high between the corners: everything above is open
+REAR_OPEN = (7.0, 77.0)          # the rear wall is a low sill between these; outside them stand the corner guards
+GUARD_Y = (53.2, 50.0)           # how far forward the left and right corner guards reach along the sides
+GUARD_TOP = HUMP + 1.2
 
 X0, X1 = -CLR - WALL, W + CLR + WALL
 Y0, Y1 = -CLR - WALL, D + CLR + WALL
 
-# ---- stand ------------------------------------------------------------------
-AX_Y, AX_Z = Y1 + 2.6, -1.6      # hinge axis, just behind the rear wall, inside the floor's thickness
-BARREL_R = 2.4
+PIN_TIGHT, PIN_LOOSE = 0.95, 1.10    # 1.75 mm filament as the hinge pins
+
+# ---- leg --------------------------------------------------------------------
+AX_Y, AX_Z = 55.0, -2.05         # hinge axis, tucked under the rear wall inside the floor's thickness
+BARREL_R = 1.9
 LEG_T = 3.2                      # the leg lies in a window in the floor, flush with its underside
-LEG_L = 51.0                     # axis to tip
-HEEL = 4.4                       # the leg carries on this far past the axis; the heel is what meets the stop
+LEG_C = 45.9                     # hinge axis to the centre of the round bar along the leg's tip
+BAR_R = 1.6
+BAR_Z = -FLOOR + LEG_T / 2
+BAR_Y = AX_Y - math.sqrt(LEG_C ** 2 - (BAR_Z - AX_Z) ** 2)
+LEG_TIP = BAR_Y - BAR_R
 NECK = (30.4, 53.6)              # x range of the leg at the hinge
 FOOT = (13.0, 71.0)              # x range of the leg at its tip
+BAR_X = (17.0, 67.0)
 POSTS = ((22.0, 30.0), (54.0, 62.0))
-PIN_TIGHT, PIN_LOOSE = 0.95, 1.10    # 1.75 mm filament as the hinge pin
-REAR_OPEN = (7.0, 77.0)          # the rear wall is a low sill between these; outside them stand the corner guards
-GUARD_Y = (53.2, 50.0)           # how far forward the left and right corner guards reach along the sides
-STAND_OPEN = 90.0                # the leg stops square to the floor
+
+# ---- cover: front panel and lid ---------------------------------------------
+FY, FZ, FR = -4.0, -1.8, 2.2     # front hinge: along the tray's front bottom edge
+PANEL_Y = (-5.1, -2.9)           # the front panel when closed, standing just clear of the front wall
+KY, KR = -4.0, 2.0               # the hinge between front panel and lid sits on the panel's centre line
+LID_Z = (GUARD_TOP + 0.1, GUARD_TOP + 2.5)
+KZ = (LID_Z[0] + LID_Z[1]) / 2
+LID_REAR = Y1 + 1.0
+TRAY_KNUCKLES = ((4.0, 14.0), (37.0, 47.0), (70.0, 80.0))
+PANEL_KNUCKLES = ((14.4, 36.6), (47.4, 69.6))
+PANEL_TOP_KNUCKLES = ((4.0, 24.0), (60.0, 80.0))
+LID_KNUCKLES = ((24.4, 59.6),)
+SNAPS = ((2.5, 6.5), (77.5, 81.5))       # a snap post on each corner guard holds the lid shut
+ANGLES = (36.0, 42.0, 48.0)              # one groove in the lid for each
+GROOVE_R, GROOVE_UP = 2.0, 0.4           # the bar sits in a round groove, its centre this far above the lid
+
+
+def rot(degrees, y, z):
+    """Turn about a line parallel to x through (y, z). Positive lifts +y towards +z."""
+    return trimesh.transformations.rotation_matrix(math.radians(degrees), (1, 0, 0), (0, y, z))
+
+
+def moved(mesh, matrix):
+    m = mesh.copy()
+    m.apply_transform(matrix)
+    return m
+
+
+def cover_open(angle):
+    """Where the front panel and the lid go when the case stands at `angle`: flat on the table."""
+    panel = rot(270.0 - angle, FY, FZ)
+    return panel, panel @ rot(90.0, KY, KZ)
+
+
+def groove_y(angle):
+    """How far back on the lid the groove for `angle` goes, so the leg's bar lands in it."""
+    _, lid = cover_open(angle)
+    ys = np.linspace(2.0, LID_REAR - 3.0, 8000)
+    pts = np.column_stack([np.zeros_like(ys), ys, np.full_like(ys, LID_Z[1] + GROOVE_UP), np.ones_like(ys)]) @ lid.T
+    gap = np.hypot(pts[:, 1] - AX_Y, pts[:, 2] - AX_Z) - LEG_C
+    cross = np.where(np.diff(np.sign(gap)) != 0)[0]
+    if not len(cross):
+        raise SystemExit("no place on the lid lets the leg hold %.0f degrees" % angle)
+    return float(ys[cross[-1]])
+
+
+def leg_open(angle):
+    """How far the leg swings out to reach its groove at `angle`."""
+    _, lid = cover_open(angle)
+    g = lid @ np.array([0.0, groove_y(angle), LID_Z[1] + GROOVE_UP, 1.0])
+    to = math.degrees(math.atan2(g[2] - AX_Z, g[1] - AX_Y))
+    frm = math.degrees(math.atan2(BAR_Z - AX_Z, BAR_Y - AX_Y))
+    return (to - frm) % 360.0
 
 
 def leg_outline(grow=0.0):
     """The leg seen from below: a neck at the hinge widening to a broad foot."""
-    tip = AX_Y - LEG_L
-    p = Polygon([(NECK[0], AX_Y + HEEL), (NECK[1], AX_Y + HEEL), (NECK[1], AX_Y - 9.0), (FOOT[1], AX_Y - 20.0),
-                 (FOOT[1], tip + 4.0), (FOOT[1] - 4.0, tip), (FOOT[0] + 4.0, tip), (FOOT[0], tip + 4.0),
+    p = Polygon([(NECK[0], AX_Y), (NECK[1], AX_Y), (NECK[1], AX_Y - 9.0), (FOOT[1], AX_Y - 20.0),
+                 (FOOT[1], LEG_TIP + 4.0), (FOOT[1] - 4.0, LEG_TIP), (FOOT[0] + 4.0, LEG_TIP), (FOOT[0], LEG_TIP + 4.0),
                  (FOOT[0], AX_Y - 20.0), (NECK[0], AX_Y - 9.0)])
     return p.buffer(grow, join_style="mitre") if grow else p
 
 
 def leg_slot():
     """A finger slot near the foot: hook a nail in it to swing the leg out."""
-    y = AX_Y - LEG_L + 11.0
+    y = LEG_TIP + 11.0
     return unary_union([Point(30.0, y).buffer(4.0), Point(54.0, y).buffer(4.0), Polygon([(30, y - 4), (54, y - 4), (54, y + 4), (30, y + 4)])])
 
 
@@ -77,9 +142,9 @@ def build_tray():
     wall = rrect(X0, X1, Y0, Y1, 5.2)
     body = hull((rrect(X0 + 1.2, X1 - 1.2, Y0 + 1.2, Y1 - 1.2, 4.0), -FLOOR), (wall, -FLOOR + 1.2), (wall, WALL_TOP - 1.0),
                 (rrect(X0 + 1.0, X1 - 1.0, Y0 + 1.0, Y1 - 1.0, 4.2), WALL_TOP))        # the top edge slopes away from the keys
-    cavity = extrude(cavity_outline(), 0.0, WALL_TOP + 1.0)
-    tray = cut(body, cavity)
+    tray = cut(body, extrude(cavity_outline(), 0.0, WALL_TOP + 1.0))
 
+    bevel = 3.8      # the front bottom edge is cut back so the cover can lie flat under it
     openings = [
         # rear: buttons, power switch, card slot and infrared window all sit above the sill
         box(REAR_OPEN[0], REAR_OPEN[1], D - 1, Y1 + 1, SILL, WALL_TOP + 1),
@@ -93,56 +158,76 @@ def build_tray():
         # right: room under the USB-C plug, the speaker holes, and the headphone jack
         box(W - 1, X1 + 1, 37.5, 49.5, 10.3, WALL_TOP + 1),
         box(W - 1, X1 + 1, 39.8, 47.8, 2.2, 8.6),
-        # floor: the window the leg folds into
+        # floor: the window the leg folds into, and room for its hinge barrel under the rear wall
         extrude(leg_outline(0.4), -FLOOR - 1, 0.5),
+        box(NECK[0] - 0.4, NECK[1] + 0.4, AX_Y - 2.5, Y1 + 1, -FLOOR - 1, 0.5),
+        prism_x(Polygon([(Y0 - 1, -FLOOR + bevel + 1), (Y0 - 1, -FLOOR - 1), (Y0 + bevel + 1, -FLOOR - 1)]), X0 - 1, X1 + 1),
     ]
     tray = cut(tray, *openings)
 
     adds = []
-    for a, b in POSTS:                                    # hinge posts either side of the leg's neck
-        adds.append(box(a, b, Y1 - 0.1, AX_Y + BARREL_R + 0.4, -FLOOR, AX_Z + BARREL_R + 0.3))
-    # The stop: a pad on the rear wall, above the hinge. The leg's heel swings up flat against it.
-    adds.append(box(NECK[0], NECK[1], Y1 - 0.1, AX_Y - 0.85, AX_Z + BARREL_R + 0.35, 3.0))
+    for a, b in POSTS:                                    # solid floor either side of the leg's neck carries its pin
+        adds.append(box(a, b, AX_Y - 3.0, Y1 - 0.1, -FLOOR, 0.0))
+    for a, b in TRAY_KNUCKLES:                            # front hinge knuckles
+        adds.append(cyl_x(FY, FZ, FR, a, b))
+        adds.append(box(a, b, FY, Y0 + 0.5, FZ - FR, FZ + FR))
     # Two guards wrap the rear corners of the raised display section and lip over its top edge.
     # The device goes in rear first, under the lips, and its front is then pressed down.
     ring = Polygon(wall).difference(cavity_outline())
     over = Polygon(wall).difference(Polygon(rrect(1.0, W - 1.0, 1.0, D - 1.0, 2.2)))
     for corner in (Polygon([(X0 - 1, GUARD_Y[0]), (REAR_OPEN[0], GUARD_Y[0]), (REAR_OPEN[0], Y1 + 1), (X0 - 1, Y1 + 1)]),
                    Polygon([(REAR_OPEN[1], GUARD_Y[1]), (X1 + 1, GUARD_Y[1]), (X1 + 1, Y1 + 1), (REAR_OPEN[1], Y1 + 1)])):
-        adds.append(extrude(ring.intersection(corner), WALL_TOP - 1.2, HUMP + 1.4))
-        adds.append(extrude(over.intersection(corner), HUMP + 0.3, HUMP + 1.4))
+        adds.append(extrude(ring.intersection(corner), WALL_TOP - 1.2, GUARD_TOP))
+        adds.append(extrude(over.intersection(corner), HUMP + 0.3, GUARD_TOP))
+    for a, b in SNAPS:                                    # snap posts: they pass through the lid and hook over it
+        adds.append(box(a, b, 54.6, 56.2, GUARD_TOP - 0.1, LID_Z[1] + 0.9))
+        adds.append(box(a, b, 56.1, 56.5, LID_Z[1] + 0.1, LID_Z[1] + 0.9))
     tray = union(tray, *adds)
-    return cut(tray, cyl_x(AX_Y, AX_Z, PIN_TIGHT, POSTS[0][0] - 1, POSTS[1][1] + 1))
+    holes = [cyl_x(AX_Y, AX_Z, PIN_TIGHT, POSTS[0][0] - 1, POSTS[1][1] + 1),
+             cyl_x(FY, FZ, PIN_TIGHT, TRAY_KNUCKLES[0][0] - 1, TRAY_KNUCKLES[-1][1] + 1)]
+    for a, b in PANEL_KNUCKLES:                           # room for the cover's knuckles to turn
+        holes.append(cyl_x(FY, FZ, FR + 0.4, a - 0.4, b + 0.4))
+    return cut(tray, *holes)
 
 
 def build_leg():
-    plate = extrude(leg_outline().difference(leg_slot()), -FLOOR, -FLOOR + LEG_T)
+    plate = extrude(leg_outline().intersection(Polygon([(0, BAR_Y), (W, BAR_Y), (W, AX_Y + 1), (0, AX_Y + 1)])).difference(leg_slot()),
+                    -FLOOR, -FLOOR + LEG_T)
+    # The face that ends up towards the table is thinned behind the bar, so only the bar meets the lid.
+    top = -FLOOR + LEG_T
+    plate = cut(plate, prism_x(Polygon([(BAR_Y + 7.0, top + 0.1), (BAR_Y - 2.0, top + 0.1), (BAR_Y - 2.0, top - 1.8), (BAR_Y + 7.0, top)]), FOOT[0] - 1, FOOT[1] + 1))
     barrel = cyl_x(AX_Y, AX_Z, BARREL_R, NECK[0], NECK[1])
-    return cut(union(plate, barrel), cyl_x(AX_Y, AX_Z, PIN_LOOSE, NECK[0] - 1, NECK[1] + 1))
+    bar = cyl_x(BAR_Y, BAR_Z, BAR_R, BAR_X[0], BAR_X[1])
+    return cut(union(plate, barrel, bar), cyl_x(AX_Y, AX_Z, PIN_LOOSE, NECK[0] - 1, NECK[1] + 1))
 
 
-def swing(mesh, degrees):
-    """The leg opened by `degrees` about its hinge: 0 is folded flat."""
-    m = mesh.copy()
-    m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(degrees), (1, 0, 0), (0, AX_Y, AX_Z)))
-    return m
+def build_panel():
+    """The front of the cover. Closed, it stands in front of the tray's front wall."""
+    z0, z1 = FZ + FR + 0.5, KZ - KR - 0.5
+    parts = [box(X0, X1, PANEL_Y[0], PANEL_Y[1], z0, z1)]
+    for a, b in PANEL_KNUCKLES:
+        parts += [cyl_x(FY, FZ, FR, a, b), box(a, b, PANEL_Y[0], PANEL_Y[1], FZ, z0 + 0.1)]
+    for a, b in PANEL_TOP_KNUCKLES:
+        parts += [cyl_x(KY, KZ, KR, a, b), box(a, b, PANEL_Y[0], PANEL_Y[1], z1 - 0.1, KZ)]
+    holes = [cyl_x(FY, FZ, PIN_LOOSE, X0 - 1, X1 + 1), cyl_x(KY, KZ, PIN_TIGHT, X0 - 1, X1 + 1)]
+    for a, b in TRAY_KNUCKLES:                            # notches so the panel clears the tray's knuckles when it lies flat
+        holes.append(box(a - 0.4, b + 0.4, PANEL_Y[0] - 1, PANEL_Y[1] + 1, z0 - 1, FZ + 6.5))
+    return cut(union(*parts), *holes)
 
 
-def lean_angle(tray, leg_open):
-    """How far the tray leans back when it stands on its front edge and the open leg. Degrees."""
-    pts = np.vstack([tray.vertices, leg_open.vertices])[:, 1:]
-    best = None
-    for a in np.arange(5.0, 70.0, 0.05):
-        r = math.radians(a)
-        # tilt about the x axis so the rear rises; height of every point above a level table
-        h = pts[:, 0] * math.sin(r) + pts[:, 1] * math.cos(r)
-        front = h[np.argmin(pts[:, 0] * math.cos(r) - pts[:, 1] * math.sin(r))]
-        lowest_leg = (leg_open.vertices[:, 1] * math.sin(r) + leg_open.vertices[:, 2] * math.cos(r)).min()
-        lowest_tray = (tray.vertices[:, 1] * math.sin(r) + tray.vertices[:, 2] * math.cos(r)).min()
-        gap = lowest_leg - lowest_tray
-        if best is None or abs(gap) < best[0]:
-            best = (abs(gap), a)
-    return best[1]
+def build_lid():
+    """The top of the cover. Stood up, it is the base, and the grooves in it hold the leg."""
+    y0 = KY + KR + 0.5
+    plate = Polygon(rrect(X0, X1, 20.0, LID_REAR, 4.0)).union(Polygon([(X0, y0), (X1, y0), (X1, 30.0), (X0, 30.0)]))
+    parts = [extrude(plate, LID_Z[0], LID_Z[1])]
+    for a, b in LID_KNUCKLES:
+        parts += [cyl_x(KY, KZ, KR, a, b), box(a, b, KY, y0 + 0.1, LID_Z[0], LID_Z[1])]
+    holes = [cyl_x(KY, KZ, PIN_LOOSE, X0 - 1, X1 + 1)]
+    for angle in ANGLES:
+        holes.append(cyl_x(groove_y(angle), LID_Z[1] + GROOVE_UP, GROOVE_R, BAR_X[0] - 0.8, BAR_X[1] + 0.8))
+    for a, b in SNAPS:
+        holes.append(box(a - 0.3, b + 0.3, 54.3, 56.3, LID_Z[0] - 1, LID_Z[1] + 1))
+    return cut(union(*parts), *holes)
 
 
 # Every opening on the device, from M5Stack's model: (name, side, a0, a1, z0, z1). a is y on the sides, x on the rear.
@@ -174,54 +259,74 @@ def openings_clear(meshes):
     return covered
 
 
+def worst_overlap(named):
+    """The largest volume any two of these parts share, and which two."""
+    worst = (0.0, "")
+    names = list(named)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            both = trimesh.boolean.intersection([named[a], named[b]], engine="manifold")
+            v = 0.0 if both.is_empty else float(both.volume)
+            if v > worst[0]:
+                worst = (v, "%s and %s" % (a, b))
+    return worst
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", help="the device model in case coordinates, for fit checks")
-    ap.add_argument("--stl-dir", help="write plain STLs here: flat, and standing on the leg")
+    ap.add_argument("--stl-dir", help="write plain STLs here: closed, and standing at each angle")
     args = ap.parse_args()
 
-    tray, leg = build_tray(), build_leg()
+    parts = {"tray": build_tray(), "leg": build_leg(), "front": build_panel(), "lid": build_lid()}
     ok = True
-    for name, m in (("tray", tray), ("leg", leg)):
+    for name, m in parts.items():
         tight = all(b.is_watertight for b in m.split(only_watertight=False))
         ok &= tight
         print("%-5s %6d triangles  size %s mm  volume %8.1f mm3  watertight=%s" % (name, len(m.faces), np.round(m.extents, 1).tolist(), m.volume, tight))
-    clash = trimesh.boolean.intersection([tray, leg], engine="manifold")
-    v0 = 0.0 if clash.is_empty else clash.volume
-    print("folded: tray and leg overlap %.3f mm3" % v0)
-    ok &= v0 < 0.5
-    stop = None
-    for a in np.arange(2.0, 140.0, 1.0):
-        clash = trimesh.boolean.intersection([tray, swing(leg, a)], engine="manifold")
-        if not clash.is_empty and clash.volume > 0.3:
-            stop = a
-            break
-    print("stand: the leg swings freely to %s degrees, then meets the stop" % (stop - 1 if stop else "140+"))
-    opened = swing(leg, (stop - 1) if stop else STAND_OPEN)
-    lean = lean_angle(tray, opened)
-    print("stand: on the leg the case leans back %.1f degrees" % lean)
+    lo = np.min([m.bounds[0] for m in parts.values()], axis=0)
+    hi = np.max([m.bounds[1] for m in parts.values()], axis=0)
+    print("closed: %s mm overall" % np.round(hi - lo, 1).tolist())
+    v, who = worst_overlap(parts)
+    print("closed: largest overlap between two parts %.3f mm3 %s" % (v, who))
+    ok &= v < 0.3
+    covered = openings_clear(list(parts.values()))
+    print("closed: openings %s" % ("all %d clear" % len(FEATURES) if not covered else "COVERED: " + "; ".join(covered)))
+    ok &= not covered
     print("walls: top at %.1f mm, keyboard deck at %.1f mm, so the walls are %.1f mm below the deck" % (WALL_TOP, DECK, DECK - WALL_TOP))
-    if args.device:
-        dev = trimesh.load(args.device)
+    dev = trimesh.load(args.device) if args.device else None
+    if dev is not None:
         pts, _ = trimesh.sample.sample_surface(dev, 40000, seed=1)
-        inside = int(tray.contains(pts).sum())
-        print("device: %d of %d surface samples fall inside the tray" % (inside, len(pts)))
+        inside = sum(int(m.contains(pts).sum()) for m in parts.values())
+        print("device: %d of %d surface samples fall inside a part of the closed case" % (inside, len(pts)))
         ok &= inside == 0
-    for label, parts in (("leg folded", [tray, leg]), ("leg open", [tray, opened])):
-        covered = openings_clear(parts)
-        print("openings, %s: %s" % (label, "all %d clear" % len(FEATURES) if not covered else "COVERED: " + "; ".join(covered)))
-        ok &= not covered
     if args.stl_dir:
         os.makedirs(args.stl_dir, exist_ok=True)
-        tray.export(os.path.join(args.stl_dir, "tray.stl")); leg.export(os.path.join(args.stl_dir, "leg.stl"))
-        opened.export(os.path.join(args.stl_dir, "leg_open.stl"))
-        # the whole thing standing on a table: tilt about the front bottom edge
-        T = trimesh.transformations.rotation_matrix(math.radians(lean), (1, 0, 0), (0, Y0, -FLOOR))
-        for name, m in (("tray", tray), ("leg_open", opened)):
-            s = m.copy(); s.apply_transform(T); s.export(os.path.join(args.stl_dir, "stand_%s.stl" % name))
-        if args.device:
-            s = dev.copy(); s.apply_transform(T); s.export(os.path.join(args.stl_dir, "stand_device.stl"))
+        for name, m in parts.items():
+            m.export(os.path.join(args.stl_dir, "%s.stl" % name))
+        if dev is not None:
             dev.export(os.path.join(args.stl_dir, "device.stl"))
+
+    for angle in ANGLES:
+        panel_m, lid_m = cover_open(angle)
+        swing = leg_open(angle)
+        pose = {"tray": parts["tray"], "leg": moved(parts["leg"], rot(swing, AX_Y, AX_Z)),
+                "front": moved(parts["front"], panel_m), "lid": moved(parts["lid"], lid_m)}
+        v, who = worst_overlap(pose)
+        covered = openings_clear(list(pose.values()))
+        world = rot(angle, FY, FZ)
+        stood = {name: moved(m, world) for name, m in pose.items()}
+        table = min(stood["front"].bounds[0][2], stood["lid"].bounds[0][2])
+        sunk = table - min(stood["tray"].bounds[0][2], stood["leg"].bounds[0][2])
+        base = stood["lid"].bounds[1][1] - stood["front"].bounds[0][1]
+        print("%2.0f deg: groove %.1f mm back on the lid, leg swings %.0f deg, base %.0f mm long, overlap %.3f mm3 %s, below the table %.2f mm, openings %s"
+              % (angle, groove_y(angle), swing, base, v, who, max(sunk, 0.0), "clear" if not covered else "COVERED: " + "; ".join(covered)))
+        ok &= v < 0.3 and sunk < 0.05 and not covered
+        if args.stl_dir:
+            for name, m in stood.items():
+                m.export(os.path.join(args.stl_dir, "a%d_%s.stl" % (angle, name)))
+            if dev is not None:
+                moved(dev, world).export(os.path.join(args.stl_dir, "a%d_device.stl" % angle))
     raise SystemExit(0 if ok else 1)
 
 
