@@ -336,6 +336,13 @@ def catch_holds(leg, bare, other, steps):
     return held > 0.005 and free < 0.005
 
 
+# Slicer settings carried in the 3MF, named as Bambu Studio names them. They override whatever
+# process preset is selected, for this object only. The leg is the strut, so it prints solid;
+# gyroid cannot fill at 100 percent, so the leg uses straight lines.
+PRINT_SETTINGS = {"wall_loops": "3", "sparse_infill_density": "15%", "sparse_infill_pattern": "gyroid"}
+PART_SETTINGS = {"leg": {"sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}}
+
+
 def print_files(parts):
     """One plate with every part lying the way it prints, and the same four as plain STLs."""
     flat = {"tray": parts["tray"], "leg": parts["leg"],
@@ -355,7 +362,8 @@ def print_files(parts):
     write_bambu_3mf(os.path.join(HERE, "cardputer_adv_folio.3mf"), "Cardputer ADV folio case",
                     [(name, m, slots[name]) for name, m in zip(("tray", "lid", "front", "leg"), placed)],
                     "Folio case with a built-in stand for the M5Stack Cardputer ADV. Four parts, no supports. "
-                    "Hinge pins are 1.75 mm filament: two of 76 mm, one of 62 mm.")
+                    "Hinge pins are 1.75 mm filament: two of 76 mm, one of 62 mm.",
+                    settings=PRINT_SETTINGS, part_settings=PART_SETTINGS)
     span = np.max([m.bounds[1] for m in placed], axis=0) - np.min([m.bounds[0] for m in placed], axis=0)
     print("print files: cardputer_adv_folio.3mf (plate %.0f x %.0f mm, tallest part %.1f mm) and stl/adv_folio_*.stl" % tuple(span))
 

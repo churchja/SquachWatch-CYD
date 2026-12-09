@@ -28,6 +28,13 @@ under "If something is off".
 | Supports | None |
 | Plate | Textured PEI. The faces on the plate are the ones you see when the case is closed |
 
+The 3MF carries three of these settings itself, so they apply whichever
+process preset you have selected in Bambu Studio: 3 walls, 15 percent gyroid
+infill, and a solid leg. They show up as overrides on the object and on the
+leg in the Objects list. You still choose the filament (PETG) and the layer
+height (0.2 mm is the Standard preset's own value). The plain STLs carry no
+settings, so set them by hand if you use those.
+
 Infill matters little here because the parts are thin: with 3 walls and the
 usual 5 top and 3 bottom layers, sparse infill is only 5 to 10 percent of the
 plastic. Sliced in PETG, the whole case weighs 43.6 g with grid, gyroid or

@@ -256,8 +256,14 @@ def build_bee_insert():
 
 
 # ---- Bambu Studio 3MF -------------------------------------------------------
-def write_bambu_3mf(path, title, parts, description):
-    """parts: list of (name, mesh, filament slot). The meshes share one origin."""
+def write_bambu_3mf(path, title, parts, description, settings=None, part_settings=None):
+    """parts: list of (name, mesh, filament slot). The meshes share one origin.
+
+    settings: slicer options for the whole object, as Bambu Studio names them, such as
+    {"wall_loops": "3"}. part_settings: the same, per part name. Bambu Studio reads any
+    metadata key it does not otherwise know as a setting override, and shows it as one.
+    """
+    settings, part_settings = settings or {}, part_settings or {}
     u = lambda: str(uuid.uuid4())
     obj = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
@@ -292,11 +298,14 @@ def write_bambu_3mf(path, title, parts, description):
 
     cfg = ['<?xml version="1.0" encoding="UTF-8"?>', '<config>', '  <object id="%d">' % asm,
            '    <metadata key="name" value="%s"/>' % title, '    <metadata key="extruder" value="%d"/>' % parts[0][2]]
+    cfg += ['    <metadata key="%s" value="%s"/>' % kv for kv in settings.items()]
     for i, (name, _, slot) in enumerate(parts, 1):
         cfg += ['    <part id="%d" subtype="normal_part">' % i,
                 '      <metadata key="name" value="%s"/>' % name,
                 '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>',
-                '      <metadata key="extruder" value="%d"/>' % slot,
+                '      <metadata key="extruder" value="%d"/>' % slot]
+        cfg += ['      <metadata key="%s" value="%s"/>' % kv for kv in part_settings.get(name, {}).items()]
+        cfg += [
                 '      <mesh_stat edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>',
                 '    </part>']
     cfg += ['  </object>', '  <plate>', '    <metadata key="plater_id" value="1"/>', '    <metadata key="plater_name" value=""/>',
